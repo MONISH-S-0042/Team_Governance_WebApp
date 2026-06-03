@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Configure Team</title>
+</head>
+
+<body>
+    <h1>Configure Azure DevOps</h1>
+    {% if error %}
+    <p style="color: red;">{{ error }}</p>
+    {% endif %}
+    <form method="post" action="/configure">
+        <label>Organization</label>
+        <br>
+        <input type="text" name="org" required>
+        <br><br>
+        <label>Project</label>
+        <br>
+        <input type="text" name="project" required>
+        <br><br>
+        <label>Team</label>
+        <br>
+        <input type="text" name="team" required>
+        <br><br>
+        <label>Authentication</label>
+        <br>
+        <select id="auth_type" name="auth_type" onchange="toggleAuth()" required>
+            <option value="PAT">PAT</option>
+            <option value="OAUTH">OAuth</option>
+        </select>
+        <br><br>
+        <div id="pat_section">
+            <label>PAT Token</label>
+            <br>
+            <input type="password" name="token" placeholder="Enter PAT">
+        </div>
+        <br>
+        <button type="submit">Continue</button>
+    </form>
+    <script>
+        function toggleAuth() {
+            const auth = document.getElementById("auth_type").value;
+            const patSection = document.getElementById("pat_section");
+            if (auth === "PAT") {
+                patSection.style.display = "block";
+            } else {
+                patSection.style.display = "none";
+            }
+        }
+        toggleAuth();
+    </script>
+</body>
+
+</html>

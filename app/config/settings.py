@@ -1,0 +1,26 @@
+from dotenv import load_dotenv
+import os
+load_dotenv()
+
+API_VERSION=os.getenv("API_VERSION")
+DATABASE_URL = os.getenv("DATABASE_URL")
+TENANT_ID=os.getenv("TENANT_ID")
+BOT_APP_ID=os.getenv("BOT_APP_ID")
+BOT_APP_PASSWORD=os.getenv("BOT_APP_PASSWORD")
+REDIRECT_URI = os.getenv("REDIRECT_URI")
+ENC_SECRET = os.getenv("ENC_SECRET")
+LOGIN_URL = f"{os.getenv('APP_BASE_URL')}/auth/login"
+AUTHORITY = (
+    f"https://login.microsoftonline.com/"
+    f"{TENANT_ID}"
+)
+
+SCOPES = [
+    "499b84ac-1321-427f-aa17-267ca6975798/vso.work",
+    "499b84ac-1321-427f-aa17-267ca6975798/vso.project"
+]
+def get_auth_headers(token):
+    return {
+        "Authorization":
+        f"Bearer {token}"
+    }

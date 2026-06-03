@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DashBoard</title>
+</head>
+
+<body>
+    <h1>Dashboard</h1>
+    <h3>Configuration</h3>
+    <p>Organization: {{ org }}</p>
+    <p>Project: {{ project }}</p>
+    <p>Team: {{ team }}</p>
+    <p>Auth Type: {{ auth_type }}</p>
+    <br>
+    <form method="post" action="/validate">
+        <button type="submit">Validate Work Items</button>
+    </form>
+    <form method="post" action="/reset">
+        <button type="submit">
+            Change Configuration
+        </button>
+    </form>
+</body>
+
+</html>

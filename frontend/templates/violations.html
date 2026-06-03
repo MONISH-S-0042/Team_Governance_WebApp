@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Violations</title>
+</head>
+
+<body>
+    <h1>Violated Work Items</h1>
+    {% if violations %}
+    <table border="1">
+        <tr>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Assigned To</th>
+            <th>Violations</th>
+        </tr>
+        {% for item in violations %}
+        <tr>
+            <td>
+                <a href="{{ item.work_item_url }}" target="_blank">{{ item.id }}</a>
+            </td>
+            <td>{{ item.title }}</td>
+            <td>{{ item.assigned_to.person }}</td>
+            <td>
+                <ul>
+                    {% for v in item.violations %}
+                    <li>{{ v }}</li>
+                    {% endfor %}
+                </ul>
+            </td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <p>No violations found.</p>
+    {% endif %}
+</body>
+
+</html>
