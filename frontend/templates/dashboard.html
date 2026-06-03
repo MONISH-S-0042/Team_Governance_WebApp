@@ -1,28 +1,151 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DashBoard</title>
+    <title>Dashboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Segoe UI", sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #f8fafc;
+            color: #0f172a;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 420px;
+            background: white;
+            border-radius: 18px;
+            padding: 28px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+        }
+
+        h1 {
+            font-size: 30px;
+            margin-bottom: 6px;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: #64748b;
+            margin-bottom: 24px;
+        }
+
+        .config-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 18px;
+            margin-bottom: 22px;
+        }
+
+        .row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .row:last-child {
+            margin-bottom: 0;
+        }
+
+        .label {
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        .value {
+            font-weight: 600;
+            font-size: 14px;
+            text-align: right;
+        }
+
+        .primary-btn {
+            width: 100%;
+            height: 50px;
+            border: none;
+            border-radius: 14px;
+            background: #2563eb;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s ease;
+        }
+
+        .primary-btn:hover {
+            background: #1d4ed8;
+        }
+
+        .secondary-btn {
+            width: 100%;
+            height: 46px;
+            border: 1px solid #cbd5e1;
+            border-radius: 14px;
+            background: white;
+            color: #334155;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 12px;
+            transition: 0.2s ease;
+        }
+
+        .secondary-btn:hover {
+            background: #f1f5f9;
+        }
+    </style>
 </head>
-
 <body>
-    <h1>Dashboard</h1>
-    <h3>Configuration</h3>
-    <p>Organization: {{ org }}</p>
-    <p>Project: {{ project }}</p>
-    <p>Team: {{ team }}</p>
-    <p>Auth Type: {{ auth_type }}</p>
-    <br>
-    <form method="post" action="/validate">
-        <button type="submit">Validate Work Items</button>
-    </form>
-    <form method="post" action="/reset">
-        <button type="submit">
-            Change Configuration
-        </button>
-    </form>
-</body>
+    <div class="container">
+        <h1>Dashboard</h1>
+        <p class="subtitle">Review configuration and validate work items.</p>
 
+        <div class="config-box">
+            <div class="row">
+                <span class="label">Organization</span>
+                <span class="value">{{ org }}</span>
+            </div>
+            <div class="row">
+                <span class="label">Project</span>
+                <span class="value">{{ project }}</span>
+            </div>
+            <div class="row">
+                <span class="label">Team</span>
+                <span class="value">{{ team }}</span>
+            </div>
+            <div class="row">
+                <span class="label">Authentication</span>
+                <span class="value">{{ auth_type }}</span>
+            </div>
+        </div>
+
+        <form method="post" action="/validate" id="validateForm">
+            <button type="submit" class="primary-btn" id="validateBtn">Validate Work Items</button>
+        </form>
+
+        <form method="post" action="/reset">
+            <button type="submit" class="secondary-btn">Change Configuration</button>
+        </form>
+    </div>
+
+    <script>
+        document.getElementById("validateForm").addEventListener("submit", function () {
+            const btn = document.getElementById("validateBtn");
+            btn.disabled = true;
+            btn.innerText = "Validating...";
+        });
+    </script>
+</body>
 </html>

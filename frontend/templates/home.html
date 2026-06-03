@@ -2,11 +2,108 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>
+        Azure Governance Portal
+    </title>
+
+    <style>
+
+        *{
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family:
+                "Segoe UI",
+                sans-serif;
+        }
+
+        body{
+            min-height:100vh;
+
+            display:flex;
+            justify-content:center;
+            align-items:center;
+
+            background:#f8fafc;
+            color:#0f172a;
+        }
+
+        .container{
+            width:100%;
+            max-width:500px;
+            padding:40px 30px;
+            text-align:center;
+        }
+
+        h1{
+            font-size:38px;
+            font-weight:700;
+            margin-bottom:12px;
+        }
+
+        p{
+            font-size:16px;
+            color:#64748b;
+            line-height:1.6;
+            margin-bottom:36px;
+        }
+
+        .btn{
+            display:flex;
+            align-items:center;
+            justify-content:center;
+
+            width:100%;
+            height:56px;
+
+            background:#2563eb;
+            color:white;
+
+            text-decoration:none;
+
+            border-radius:14px;
+
+            font-size:17px;
+            font-weight:600;
+
+            transition:0.2s ease;
+        }
+
+        .btn:hover{
+            background:#1d4ed8;
+        }
+
+    </style>
 </head>
+
 <body>
-    <h1>Welcome to Azure Governance Portal</h1>
-    <a href="/configure">Get Started</a>
+
+    <div class="container">
+
+        <h1>
+            Azure Governance Portal
+        </h1>
+
+        <p>
+            Validate Azure DevOps
+            work items using
+            PAT or OAuth.
+        </p>
+
+        <a
+            href="/configure"
+            class="btn"
+        >
+            Get Started
+        </a>
+
+    </div>
+
 </body>
 </html>

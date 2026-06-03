@@ -1,42 +1,230 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Violations</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Segoe UI", sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: #f8fafc;
+            color: #0f172a;
+            padding: 28px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+        }
+
+        h1 {
+            font-size: 34px;
+        }
+
+        .subtitle {
+            color: #64748b;
+            margin-top: 6px;
+            font-size: 15px;
+        }
+
+        .top-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 12px;
+            padding: 12px 18px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: 0.2s ease;
+        }
+
+        .primary-btn {
+            background: #2563eb;
+            color: white;
+        }
+
+        .primary-btn:hover {
+            background: #1d4ed8;
+        }
+
+        .secondary-btn {
+            background: white;
+            border: 1px solid #cbd5e1;
+            color: #334155;
+        }
+
+        .secondary-btn:hover {
+            background: #f1f5f9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 18px;
+            padding: 22px;
+            margin-bottom: 18px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+        }
+
+        .card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 20px;
+            margin-bottom: 18px;
+        }
+
+        .work-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .meta {
+            color: #213c3e;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .work-id {
+            text-decoration: none;
+            background: #eff6ff;
+            color: #2563eb;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .work-id:hover {
+            background: #dbeafe;
+        }
+
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .violations {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .tag {
+            background: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fecaca;
+            padding: 8px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .empty-state {
+            background: white;
+            border-radius: 18px;
+            padding: 50px;
+            text-align: center;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+        }
+
+        .empty-state h2 {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .empty-state p {
+            color: #64748b;
+        }
+
+        @media (max-width: 700px) {
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 16px;
+            }
+
+            .top-actions {
+                width: 100%;
+            }
+
+            .top-actions form {
+                flex: 1;
+            }
+
+            .btn {
+                width: 100%;
+            }
+
+            .card-top {
+                flex-direction: column;
+            }
+        }
+    </style>
 </head>
-
 <body>
-    <h1>Violated Work Items</h1>
-    {% if violations %}
-    <table border="1">
-        <tr>
-            <th>ID</th>
-            <th>Title</th>
-            <th>Assigned To</th>
-            <th>Violations</th>
-        </tr>
-        {% for item in violations %}
-        <tr>
-            <td>
-                <a href="{{ item.work_item_url }}" target="_blank">{{ item.id }}</a>
-            </td>
-            <td>{{ item.title }}</td>
-            <td>{{ item.assigned_to.person }}</td>
-            <td>
-                <ul>
-                    {% for v in item.violations %}
-                    <li>{{ v }}</li>
-                    {% endfor %}
-                </ul>
-            </td>
-        </tr>
-        {% endfor %}
-    </table>
-    {% else %}
-    <p>No violations found.</p>
-    {% endif %}
-</body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <h1>Violated Work Items</h1>
+                <p class="subtitle">{{ violations|length }} work item(s) with governance violations</p>
+            </div>
+            <div class="top-actions">
+                <form method="post" action="/validate">
+                    <button class="btn primary-btn" type="submit">Revalidate</button>
+                </form>
+                <form method="post" action="/reset">
+                    <button class="btn secondary-btn" type="submit">Change Team</button>
+                </form>
+            </div>
+        </div>
 
+        {% if violations %}
+        {% for item in violations %}
+        <div class="card">
+            <div class="card-top">
+                <div>
+                    <a href="{{ item.work_item_url }}" target="_blank" style="text-decoration: none; color: inherit;">
+                        <div class="work-title">{{ loop.index }}. {{ item.title }} (#{{ item.id }})</div>
+                    </a>
+                    <div class="meta">Assigned to: {{ item.assigned_to.person or "Unassigned" }}</div>
+                    <div class="meta">State: <span style="font-weight: 600; color: #0f172a;">{{ item.state }}</span></div>
+                </div>
+            </div>
+            <div class="section-title">Violations</div>
+            <ul style="padding-left: 20px; line-height: 1.8; color: #334155;">
+                {% for v in item.violations %}
+                <li>{{ v.violation_type if v.violation_type else v }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty-state">
+            <h2>✅ No Violations Found</h2>
+            <p>All checked work items passed governance validation.</p>
+        </div>
+        {% endif %}
+    </div>
+</body>
 </html>

@@ -13,7 +13,7 @@ msal_app = ConfidentialClientApplication(
 
 @router.get("/oauth/login")
 def login():
-    auth_url = msal_app.get_authorization_request_url(scopes=SCOPES, redirect_uri=REDIRECT_URI)
+    auth_url = msal_app.get_authorization_request_url(scopes=SCOPES, redirect_uri=REDIRECT_URI,prompt="select_account")
     return RedirectResponse(auth_url)
 
 
