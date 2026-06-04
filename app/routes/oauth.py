@@ -95,11 +95,12 @@ def callback(request: Request, code: str, state: str):
 
         if not user_id:
             return RedirectResponse(url="/login", status_code=303)
-        
         user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            return RedirectResponse(url="/login", status_code=303)
+        
         if user.org and user.project and user.team:
             success, message = validate_devops_config(user.org, user.project, user.team, access_token)
-            print(success,"Hello")
             if not success:
                 return RedirectResponse(url=f"/configure?error={message}", status_code=303)
         user.token = encrypt_secret(access_token)

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>
+      {% block title %}
+        Team Governance Portal
+      {% endblock %}
+    </title>
+
+    <link rel="stylesheet" href="/static/css/base.css" />
+
+    {% block extra_css %}
+
+    {% endblock %}
+  </head>
+
+  <body>
+    <div class="layout">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="logo">Team Governance</div>
+
+        <nav class="nav-links">
+          <a href="/dashboard" class="{% if request.url.path == '/dashboard' %}active{% endif %}">Dashboard</a>
+
+          <a href="/violations" class="{% if request.url.path == '/violations' %}active{% endif %}">Governance</a>
+
+          <a href="/team-tracking" class="{% if request.url.path == '/team-tracking' %}active{% endif %}">Team Tracking</a>
+
+          <a href="/sprint-tracking" class="{% if request.url.path == '/sprint-tracking' %}active{% endif %}">Sprint Tracking</a>
+
+          <a href="/work-items" class="{% if request.url.path == '/work-items' %}active{% endif %}">Work Items</a>
+
+          <a href="/configure" class="{% if request.url.path == '/configure' %}active{% endif %}">Configure Team</a>
+        </nav>
+
+        <form method="post" action="/logout" class="logout-form">
+          <button type="submit" class="logout-btn">Logout</button>
+        </form>
+      </aside>
+
+      <!-- Main Content -->
+      <main class="main-content">
+        {% block content %}
+
+        {% endblock %}
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,112 +1,17 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Configure Azure DevOps</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: "Segoe UI", sans-serif;
-        }
+{% extends "base.html" %}
 
-        body {
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: #f8fafc;
-            color: #0f172a;
-            padding: 20px;
-        }
+{% block title %}
+Governance
+{% endblock %}
 
-        .container {
-            width: 100%;
-            max-width: 420px;
-            background: white;
-            border-radius: 18px;
-            padding: 28px;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-        }
+{% block extra_css %}
+<link
+    rel="stylesheet"
+    href="/static/css/configure.css"
+/>
+{% endblock %}
 
-        h1 {
-            font-size: 32px;
-            margin-bottom: 8px;
-        }
-
-        .subtitle {
-            color: #64748b;
-            font-size: 15px;
-            margin-bottom: 28px;
-        }
-
-        .error {
-            background: #fef2f2;
-            color: #dc2626;
-            border: 1px solid #fecaca;
-            padding: 14px;
-            border-radius: 12px;
-            margin-bottom: 20px;
-            font-size: 14px;
-        }
-
-        .field {
-            margin-bottom: 18px;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 8px;
-            font-size: 14px;
-            font-weight: 600;
-        }
-
-        input, select {
-            width: 100%;
-            height: 52px;
-            border: 1px solid #cbd5e1;
-            border-radius: 12px;
-            padding: 0 16px;
-            font-size: 15px;
-            outline: none;
-            transition: 0.2s;
-        }
-
-        input:focus, select:focus {
-            border-color: #2563eb;
-        }
-
-        #pat_section {
-            transition: 0.2s ease;
-        }
-
-        button {
-            width: 100%;
-            height: 56px;
-            border: none;
-            border-radius: 14px;
-            background: #2563eb;
-            color: white;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: 0.2s ease;
-            margin-top: 10px;
-        }
-
-        button:hover {
-            background: #1d4ed8;
-        }
-
-        button:disabled {
-            background: #94a3b8;
-            cursor: not-allowed;
-        }
-    </style>
-</head>
-<body>
+{% block content %}
     <div class="container">
         <h1>Configure Azure DevOps</h1>
         <p class="subtitle">Enter organization details to continue.</p>
@@ -115,28 +20,28 @@
         <div class="error">{{ error }}</div>
         {% endif %}
 
-        <form method="post" action="/configure" id="configForm" autocomplete="off">
+        <form method="post" action="/configure" id="configForm" >
             <div class="field">
                 <label>Organization</label>
-                <input type="text" name="org" placeholder="e.g. AutomationOrgz" required>
+                <input type="text" name="org" placeholder="e.g. AutomationOrgz" required  value="{{ org }}">
             </div>
 
             <div class="field">
                 <label>Project</label>
-                <input type="text" name="project" placeholder="e.g. TeamGovernance" required>
+                <input type="text" name="project" placeholder="e.g. TeamGovernance" required  value="{{ project }}">
             </div>
 
             <div class="field">
                 <label>Team</label>
-                <input type="text" name="team_name" placeholder="e.g. Backend Team" required autocomplete="off" value="">
+                <input type="text" name="team_name" placeholder="e.g. Backend Team" required  value="{{ team }}">
             </div>
 
             <div class="field">
                 <label>Authentication</label>
-                <select id="auth_type" name="auth_type" onchange="toggleAuth()" required>
-                    <option value="OAUTH">OAuth</option>
-                    <option value="PAT">PAT</option>
-                </select>
+                    <select id="auth_type" name="auth_type" onchange="toggleAuth()" required>
+                        <option value="OAUTH" {% if auth_type == "OAUTH" %}selected{% endif %}>OAuth</option>
+                        <option value="PAT" {% if auth_type == "PAT" %}selected{% endif %}>PAT</option>
+                    </select>
             </div>
 
             <div id="pat_section" class="field">
@@ -172,5 +77,5 @@
 
         toggleAuth();
     </script>
-</body>
-</html>
+
+{% endblock %}

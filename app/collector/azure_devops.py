@@ -22,17 +22,29 @@ def is_token_valid(org, token):
     
 def validate_devops_config(org, project, team, token):
     try:
-        # PAT + org validation
+        # TOKEN + ORG CHECK
         test = test_connection(org, token)
-        if not is_token_valid(org,token):
-            return (False, "Invalid Devops access or Organization")
-        # project/team validation
+        status = test.get("status")
+
+        # token invalid / expired
+        if status in [401, 203]:
+            return (False, "INVALID_TOKEN")
+
+        # org invalid
+        if status == 404:
+            return (False, "INVALID_ORG")
+
+        if not is_token_valid(org, token):
+            return (False, "INVALID_TOKEN")
+
         sprint = get_current_sprint(org, project, team, token)
         if sprint is None:
-            return (False, "Project or Team not found")
-        return (True, "Validated")
-    except Exception:
-        return (False, "Unable to validate Azure DevOps configuration")
+            return (False, "INVALID_TEAM")
+
+        return (True, "VALID")
+    except Exception as e:
+        print("VALIDATION ERROR:", str(e))
+        return (False, "VALIDATION_ERROR")
 
 def get_work_items(parent_sprint, org, project, token):
     url = f"{BASE_URL}/{org}/{project}/_apis/wit/wiql?api-version={API_VERSION}"

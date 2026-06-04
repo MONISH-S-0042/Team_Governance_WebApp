@@ -1,0 +1,181 @@
+/* Reset */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* Body */
+
+html,
+body {
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    font-family: "Segoe UI", sans-serif;
+    background: #f8fafc;
+    color: #0f172a;
+}
+/* Layout */
+
+.layout {
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+}
+
+/*  Sidebar*/
+
+.sidebar {
+    width: 260px;
+    height: 100vh;
+    position: fixed;
+    top: 0;
+    left: 0;
+
+    background: #0f172a;
+    color: white;
+
+    padding: 28px 20px;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+
+    border-right: 1px solid #1e293b;
+
+    overflow: hidden;
+}
+
+/* Logo */
+
+.logo {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 32px;
+    color: white;
+}
+
+/* Navigation */
+
+.nav-links {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.nav-links a {
+    text-decoration: none;
+    color: #cbd5e1;
+    padding: 14px 16px;
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+/* Hover */
+
+.nav-links a:hover {
+    background: #1e293b;
+    color: white;
+}
+
+/* Active Page */
+
+.nav-links a.active {
+    background: #2563eb;
+    color: white;
+    font-weight: 600;
+}
+
+/*  Main Content*/
+
+.main-content {
+    margin-left: 260px;
+    width: calc(100% - 260px);
+    height: 100vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 36px;
+}
+
+/* Page Heading */
+
+.page-title {
+    font-size: 32px;
+    font-weight: 700;
+    margin-bottom: 20px;
+}
+
+/* Logout*/
+
+.logout-form {
+    margin-top: 28px;
+}
+
+.logout-btn {
+    width: 100%;
+    border: none;
+    background: #dc2626;
+    color: white;
+    padding: 14px;
+    border-radius: 14px;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    transition: background 0.2s ease;
+}
+
+.logout-btn:hover {
+    background: #b91c1c;
+}
+
+/* Hide scrollbar but keep scroll */
+
+.main-content {
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE/Edge */
+}
+
+.main-content::-webkit-scrollbar {
+    display: none; /* Chrome/Safari */
+}
+
+
+@media (max-width: 900px) {
+
+    .layout {
+        flex-direction: column;
+        overflow: auto;
+    }
+
+    .sidebar {
+        position: relative;
+        width: 100%;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid #1e293b;
+    }
+
+    .nav-links {
+        flex-wrap: wrap;
+        flex-direction: row;
+    }
+
+    .nav-links a {
+        flex: 1;
+        text-align: center;
+    }
+
+    .main-content {
+        margin-left: 0;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+        padding: 24px;
+    }
+}

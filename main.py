@@ -33,9 +33,40 @@ def home(request: Request):
 
 
 @app.get("/configure")
-def configure_page(request: Request):
+def get_configure(request: Request):
     error = request.query_params.get("error")
-    return templates.TemplateResponse(request=request, name="configure.html", context={"error": error})
+    user_id = request.session.get("user_id")
+    org = ""
+    project = ""
+    team = ""
+    auth_type = "OAUTH"
+
+    if user_id:
+        db = SessionLocal()
+        try:
+            user = db.query(User).filter(User.id == user_id).first()
+            if user:
+                org = user.org or ""
+                project = user.project or ""
+                team = user.team or ""
+                auth_type = user.devops_auth_type or "OAUTH"
+            else:
+                return RedirectResponse(url="/login", status_code=303)
+        finally:
+            db.close()
+    else:
+        return RedirectResponse(url="/login", status_code=303)
+    return templates.TemplateResponse(
+        request=request,
+        name="configure.html",
+        context={
+            "error": error,
+            "org": org,
+            "project": project,
+            "team": team,
+            "auth_type": auth_type
+        }
+    )
 
 
 @app.post("/configure")
@@ -133,25 +164,47 @@ def validate_team(request: Request):
     user_id = request.session.get("user_id")
     if not user_id:
         return RedirectResponse(url="/login", status_code=303)
-
     db = SessionLocal()
     try:
         user = db.query(User).filter(User.id == user_id).first()
         if not user:
             return RedirectResponse(url="/login?error=Login first", status_code=303)
-             
+        # config missing
+        if not (user.org and user.project and user.team):
+            return RedirectResponse(url="/configure?error=Configure team first", status_code=303)
+        # no token
         if not user.token:
             return RedirectResponse(url="/configure?error=Connect DevOps first", status_code=303)
-
-        token = decrypt_secret(user.token)
+        
         try:
-            result = run_governance(user.org, user.project, user.team, token)
+            token = decrypt_secret(user.token)
         except Exception:
-            return RedirectResponse(url="/configure?error=Invalid or expired token", status_code=303)
+            # broken token
+            if user.devops_auth_type == "OAUTH":
+                return RedirectResponse(url="/oauth/login?mode=devops", status_code=303)
+            return RedirectResponse(url="/configure?error=Invalid PAT", status_code=303)
+        
+        # TOKEN VALIDATION
+        success, reason = validate_devops_config(user.org, user.project, user.team, token)
 
+        if not success:
+            # expired OAuth
+            if reason == "INVALID_TOKEN":
+                if user.devops_auth_type == "OAUTH":
+                    return RedirectResponse(url="/oauth/login?mode=devops", status_code=303)
+                return RedirectResponse(url="/configure?error=PAT expired or invalid", status_code=303)
+            # wrong org
+            if reason == "INVALID_ORG":
+                return RedirectResponse(url="/configure?error=Invalid organization", status_code=303)
+            # wrong team/project
+            if reason == "INVALID_TEAM":
+                return RedirectResponse(url="/configure?error=Project or Team not found", status_code=303)
+            return RedirectResponse(url="/configure?error=Validation failed", status_code=303)
+        # RUN GOVERNANCE
+        result = run_governance(user.org, user.project, user.team, token)
         violations = result.get("violations", [])
         save_user_violations(user, violations)
-        return RedirectResponse(url="/violations/", status_code=303)
+        return RedirectResponse(url="/violations", status_code=303)
     finally:
         db.close()
         
@@ -202,10 +255,16 @@ def reset_config(request: Request):
         user.org = None
         user.project = None
         user.team = None
-        user.token = None
-        user.devops_auth_type = None
         db.query(Violation).filter(Violation.user_id == user.id).delete()
         db.commit()
         return RedirectResponse(url="/configure", status_code=303)
     finally:
         db.close()
+        
+@app.post("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return RedirectResponse(
+        url="/login",
+        status_code=303
+    )
