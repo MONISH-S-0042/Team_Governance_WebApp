@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -182,11 +183,18 @@
         }
     </style>
 </head>
+
 <body>
     <div class="container">
         <div class="header">
             <div>
                 <h1>Violated Work Items</h1>
+                <p class="subtitle" style="font-style: italic;text-decoration:underline ">
+                    Current Sprint:
+                    <strong >
+                        {{ violations[0].expected_sprint if violations else "N/A" }}
+                    </strong>
+                </p>
                 <p class="subtitle">{{ violations|length }} work item(s) with governance violations</p>
             </div>
             <div class="top-actions">
@@ -208,7 +216,11 @@
                         <div class="work-title">{{ loop.index }}. {{ item.title }} (#{{ item.id }})</div>
                     </a>
                     <div class="meta">Assigned to: {{ item.assigned_to.person or "Unassigned" }}</div>
-                    <div class="meta">State: <span style="font-weight: 600; color: #0f172a;">{{ item.state }}</span></div>
+                    <div class="meta">State: <span style="font-weight: 600; color: #0f172a;">{{ item.state }}</span>
+                    </div>
+                    <div class="meta">
+                        Current Iteration:<span style="color: red;">{{ item.current_sprint }}</span>
+                    </div>
                 </div>
             </div>
             <div class="section-title">Violations</div>
@@ -227,4 +239,5 @@
         {% endif %}
     </div>
 </body>
+
 </html>

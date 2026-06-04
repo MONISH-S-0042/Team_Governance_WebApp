@@ -1,7 +1,8 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import RedirectResponse
 from msal import ConfidentialClientApplication
-from app.config.settings import BOT_APP_ID, BOT_APP_PASSWORD, AUTHORITY, REDIRECT_URI
+from app.collector.azure_devops import validate_devops_config
+from app.config.settings import CLIENT_APP_ID, CLIENT_APP_PASSWORD, AUTHORITY, REDIRECT_URI
 from app.db.database import SessionLocal
 from app.db.models import User
 from app.utils.encryption import encrypt_secret
@@ -9,8 +10,8 @@ from app.utils.encryption import encrypt_secret
 router = APIRouter()
 
 msal_app = ConfidentialClientApplication(
-    client_id=BOT_APP_ID,
-    client_credential=BOT_APP_PASSWORD,
+    client_id=CLIENT_APP_ID,
+    client_credential=CLIENT_APP_PASSWORD,
     authority=AUTHORITY
 )
 
@@ -77,6 +78,11 @@ def callback(request: Request, code: str, state: str):
                 db.commit()
                 db.refresh(user)
             else:
+                # validate only if team already configured
+                if user.org and user.project and user.team:
+                    success, message = validate_devops_config(user.org, user.project, user.team, access_token)
+                    if not success:
+                        return RedirectResponse(url=f"/configure?error={message}", status_code=303)
                 user.token = encrypt_secret(access_token)
                 user.devops_auth_type = "OAUTH"
                 db.commit()
@@ -89,8 +95,13 @@ def callback(request: Request, code: str, state: str):
 
         if not user_id:
             return RedirectResponse(url="/login", status_code=303)
-
+        
         user = db.query(User).filter(User.id == user_id).first()
+        if user.org and user.project and user.team:
+            success, message = validate_devops_config(user.org, user.project, user.team, access_token)
+            print(success,"Hello")
+            if not success:
+                return RedirectResponse(url=f"/configure?error={message}", status_code=303)
         user.token = encrypt_secret(access_token)
         user.devops_auth_type = "OAUTH"
         db.commit()

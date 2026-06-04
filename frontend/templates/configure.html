@@ -115,7 +115,7 @@
         <div class="error">{{ error }}</div>
         {% endif %}
 
-        <form method="post" action="/configure" id="configForm">
+        <form method="post" action="/configure" id="configForm" autocomplete="off">
             <div class="field">
                 <label>Organization</label>
                 <input type="text" name="org" placeholder="e.g. AutomationOrgz" required>
@@ -128,7 +128,7 @@
 
             <div class="field">
                 <label>Team</label>
-                <input type="text" name="team" placeholder="e.g. Backend Team" required>
+                <input type="text" name="team_name" placeholder="e.g. Backend Team" required autocomplete="off" value="">
             </div>
 
             <div class="field">

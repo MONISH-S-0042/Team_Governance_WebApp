@@ -100,3 +100,10 @@ class Violation(Base):
     violation_text = Column(
         Text
     )
+    current_sprint = Column(
+        String
+    )
+
+    expected_sprint = Column(
+        String
+    )

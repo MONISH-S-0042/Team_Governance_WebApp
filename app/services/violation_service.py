@@ -20,6 +20,8 @@ def save_user_violations(user, violations):
                         assigned_to=assigned_person,
                         state=item.get("state", "Unknown"),
                         work_item_url=item["work_item_url"],
+                        current_sprint= item["iteration_path"],
+                        expected_sprint=item["current_iteration"],
                         violation_text=violation.get("violation_type") if isinstance(violation, dict) else violation
                     )
                 )

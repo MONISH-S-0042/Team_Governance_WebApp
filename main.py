@@ -43,7 +43,7 @@ def configure_team(
     request: Request,
     org: str = Form(...),
     project: str = Form(...),
-    team: str = Form(...),
+    team_name: str = Form(...),
     auth_type: str = Form(...),
     token: str = Form(None)
 ):
@@ -52,13 +52,15 @@ def configure_team(
         return RedirectResponse(url="/login", status_code=303)
 
     db = SessionLocal()
-
+    team = team_name
     try:
         user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            return RedirectResponse(url="/login?error=login first", status_code=303)
         user.org = org
         user.project = project
         user.team = team
-
+        
         if auth_type == "PAT":
             success, message = validate_devops_config(org, project, team, token)
             if not success:
@@ -71,9 +73,22 @@ def configure_team(
         db.commit()
         # Microsoft users already have OAuth token
         if user.auth_provider == "MICROSOFT":
-            success, message = validate_devops_config(org, project, team, decrypt_secret(user.token))
+            token = None
+            try:
+                if user.token:
+                    token = decrypt_secret(user.token)
+            except Exception:
+                token = None
+            # no token / broken token
+            if not token:
+                return RedirectResponse(url="/oauth/login?mode=login", status_code=303)
+            success, message = validate_devops_config(org, project, team, token)
+            # token expired or invalid
             if not success:
-                return RedirectResponse(url=f"/configure?error={message}", status_code=303)
+                return RedirectResponse(url="/oauth/login?mode=login", status_code=303)
+            user.org = org
+            user.project = project
+            user.team = team
             user.devops_auth_type = "OAUTH"
             db.commit()
             return RedirectResponse(url="/dashboard", status_code=303)
@@ -122,7 +137,10 @@ def validate_team(request: Request):
     db = SessionLocal()
     try:
         user = db.query(User).filter(User.id == user_id).first()
-        if not user or not user.token:
+        if not user:
+            return RedirectResponse(url="/login?error=Login first", status_code=303)
+             
+        if not user.token:
             return RedirectResponse(url="/configure?error=Connect DevOps first", status_code=303)
 
         token = decrypt_secret(user.token)
@@ -155,6 +173,8 @@ def violations_page(request: Request):
                     "title": row.title,
                     "assigned_to": {"person": row.assigned_to},
                     "state": row.state,
+                    "current_sprint":row.current_sprint,
+                    "expected_sprint":row.expected_sprint,
                     "work_item_url": row.work_item_url,
                     "violations": []
                 }
