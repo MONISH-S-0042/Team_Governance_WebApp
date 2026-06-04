@@ -9,13 +9,14 @@ BOT_APP_ID=os.getenv("BOT_APP_ID")
 BOT_APP_PASSWORD=os.getenv("BOT_APP_PASSWORD")
 REDIRECT_URI = os.getenv("REDIRECT_URI")
 ENC_SECRET = os.getenv("ENC_SECRET")
-LOGIN_URL = f"{os.getenv('APP_BASE_URL')}/auth/login"
+LOGIN_URL = f"{os.getenv('APP_BASE_URL')}/oauth/login"
 AUTHORITY = (
     f"https://login.microsoftonline.com/"
     f"{TENANT_ID}"
 )
 
 SCOPES = [
+    "email",
     "499b84ac-1321-427f-aa17-267ca6975798/vso.work",
     "499b84ac-1321-427f-aa17-267ca6975798/vso.project"
 ]

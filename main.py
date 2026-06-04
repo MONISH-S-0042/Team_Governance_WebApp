@@ -1,36 +1,39 @@
 from fastapi import FastAPI, Request, Form
-import requests
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
 from app.routes.oauth import router as oauth_router
+from app.routes.auth import router as auth_router
 from app.collector.azure_devops import validate_devops_config
 from app.services.governance_service import run_governance
+from app.db.database import Base, engine, SessionLocal
+from app.db.models import User, Violation
+from app.services.violation_service import save_user_violations
+from app.utils.encryption import encrypt_secret, decrypt_secret
 
 app = FastAPI()
 
+Base.metadata.create_all(bind=engine)
+
 app.add_middleware(SessionMiddleware, secret_key="super_secret_key")
+app.include_router(auth_router)
 app.include_router(oauth_router)
 app.mount("/static", StaticFiles(directory="frontend/static"), name="static")
 
 templates = Jinja2Templates(directory="frontend/templates")
 
-# temporary server-side storage
-app.state.violations = []
-app.state.current_token = None
-
 
 @app.get("/")
 def home(request: Request):
-    config = request.session.get("config")
-    if config:
+    user_id = request.session.get("user_id")
+    if user_id:
         return RedirectResponse(url="/dashboard", status_code=303)
-    return templates.TemplateResponse(request=request, name="home.html")
+    return RedirectResponse(url="/login", status_code=303)
 
 
 @app.get("/configure")
-def get_configure(request: Request):
+def configure_page(request: Request):
     error = request.query_params.get("error")
     return templates.TemplateResponse(request=request, name="configure.html", context={"error": error})
 
@@ -44,86 +47,145 @@ def configure_team(
     auth_type: str = Form(...),
     token: str = Form(None)
 ):
-    if auth_type == "PAT":
-        if not token:
-            return RedirectResponse(url="/configure?error=PAT required", status_code=303)
-        success, message = validate_devops_config(org, project, team, token)
-        if not success:
-            return RedirectResponse(url=f"/configure?error={message}", status_code=303)
-        # safe browser session data
-        request.session["config"] = {
-            "org": org,
-            "project": project,
-            "team": team,
-            "auth_type": auth_type,
-        }
-        # server-side temporary token
-        app.state.current_token = token
-        request.session["token"] = token
-        return RedirectResponse(url="/dashboard", status_code=303)
-    # OAuth flow
-    request.session["config"] = {
-        "org": org,
-        "project": project,
-        "team": team,
-        "auth_type": auth_type,
-    }
-    return RedirectResponse(url="/oauth/login", status_code=303)
+    user_id = request.session.get("user_id")
+    if not user_id:
+        return RedirectResponse(url="/login", status_code=303)
+
+    db = SessionLocal()
+
+    try:
+        user = db.query(User).filter(User.id == user_id).first()
+        user.org = org
+        user.project = project
+        user.team = team
+
+        if auth_type == "PAT":
+            success, message = validate_devops_config(org, project, team, token)
+            if not success:
+                return RedirectResponse(url=f"/configure?error={message}", status_code=303)
+            user.token = encrypt_secret(token)
+            user.devops_auth_type = "PAT"
+            db.commit()
+            return RedirectResponse(url="/dashboard", status_code=303)
+
+        db.commit()
+        # Microsoft users already have OAuth token
+        if user.auth_provider == "MICROSOFT":
+            success, message = validate_devops_config(org, project, team, decrypt_secret(user.token))
+            if not success:
+                return RedirectResponse(url=f"/configure?error={message}", status_code=303)
+            user.devops_auth_type = "OAUTH"
+            db.commit()
+            return RedirectResponse(url="/dashboard", status_code=303)
+
+        # Email/password users
+        db.commit()
+        return RedirectResponse(url="/oauth/login?mode=devops", status_code=303)
+    finally:
+        db.close()
 
 
 @app.get("/dashboard")
 def dashboard(request: Request):
-    config = request.session.get("config")
-    if not config:
-        return RedirectResponse(url="/configure", status_code=303)
-    return templates.TemplateResponse(request=request, name="dashboard.html", context=config)
+    user_id = request.session.get("user_id")
+    if not user_id:
+        return RedirectResponse(url="/login", status_code=303)
 
-
-@app.post("/validate")
-def validate_team(request: Request):
-    config = request.session.get("config")
-    if not config:
-        return RedirectResponse(url="/configure", status_code=303)
-    config = request.session.get("config")
-    auth_type = config.get("auth_type")
-    if auth_type == "PAT":
-        token = request.session.get("token")
-    else:
-        token = request.session.get("token")
-    if not token:
-        return RedirectResponse(
-            url="/configure?error=Session expired. Re-enter PAT",
-            status_code=303
-        )
+    db = SessionLocal()
 
     try:
-        result = run_governance(
-            config["org"],
-            config["project"],
-            config["team"],
-            token
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            return RedirectResponse(url="/login", status_code=303)   
+        if not user.org:
+            return RedirectResponse(url="/configure", status_code=303)
+
+        return templates.TemplateResponse(
+            request=request,
+            name="dashboard.html",
+            context={
+                "org": user.org,
+                "project": user.project,
+                "team": user.team,
+                "auth_type": user.devops_auth_type
+            }
         )
+    finally:
+        db.close()
+        
+@app.post("/validate")
+def validate_team(request: Request):
+    user_id = request.session.get("user_id")
+    if not user_id:
+        return RedirectResponse(url="/login", status_code=303)
 
-    except Exception:
-        return RedirectResponse(
-            url="/configure?error=Invalid or expired token",
-            status_code=303
-        )
-    violations = result.get("violations", [])
-    app.state.violations = violations
-    return RedirectResponse(url="/violations", status_code=303)
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user or not user.token:
+            return RedirectResponse(url="/configure?error=Connect DevOps first", status_code=303)
 
+        token = decrypt_secret(user.token)
+        try:
+            result = run_governance(user.org, user.project, user.team, token)
+        except Exception:
+            return RedirectResponse(url="/configure?error=Invalid or expired token", status_code=303)
 
+        violations = result.get("violations", [])
+        save_user_violations(user, violations)
+        return RedirectResponse(url="/violations/", status_code=303)
+    finally:
+        db.close()
+        
 @app.get("/violations")
 def violations_page(request: Request):
-    violations = app.state.violations
-    return templates.TemplateResponse(request=request, name="violations.html", context={"violations": violations})
+    user_id = request.session.get("user_id")
+    if not user_id:
+        return RedirectResponse(url="/login", status_code=303)
 
+    db = SessionLocal()
+    try:
+        rows = db.query(Violation).filter(Violation.user_id == user_id).all()
 
+        grouped = {}
+        for row in rows:
+            if row.work_item_id not in grouped:
+                grouped[row.work_item_id] = {
+                    "id": row.work_item_id,
+                    "title": row.title,
+                    "assigned_to": {"person": row.assigned_to},
+                    "state": row.state,
+                    "work_item_url": row.work_item_url,
+                    "violations": []
+                }
+            grouped[row.work_item_id]["violations"].append(row.violation_text)
+
+        violations = list(grouped.values())
+
+        return templates.TemplateResponse(
+            request=request,
+            name="violations.html",
+            context={"violations": violations}
+        )
+    finally:
+        db.close()
+        
 @app.post("/reset")
 def reset_config(request: Request):
-    request.session.clear()
-    app.state.violations = []
-    app.state.current_token = None
-    return RedirectResponse(url="/", status_code=303)
+    user_id = request.session.get("user_id")
+    if not user_id:
+        return RedirectResponse(url="/login", status_code=303)
 
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.id == user_id).first()
+        user.org = None
+        user.project = None
+        user.team = None
+        user.token = None
+        user.devops_auth_type = None
+        db.query(Violation).filter(Violation.user_id == user.id).delete()
+        db.commit()
+        return RedirectResponse(url="/configure", status_code=303)
+    finally:
+        db.close()

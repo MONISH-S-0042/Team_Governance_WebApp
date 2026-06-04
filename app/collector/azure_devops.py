@@ -101,7 +101,6 @@ def get_iteration_tree(parent, org, project, token):
         "&$depth=1"
     )
     response = requests.get(url, headers=get_auth_headers(token))
-    print(response)
     return response.json()
 
 def current_sprint_iteration(sprint_tree):
