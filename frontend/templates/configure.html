@@ -5,43 +5,69 @@ Governance
 {% endblock %}
 
 {% block extra_css %}
-<link
-    rel="stylesheet"
-    href="/static/css/configure.css"
-/>
+<link rel="stylesheet" href="/static/css/configure.css" />
 {% endblock %}
 
 {% block content %}
-    <div class="container">
-        <h1>Configure Azure DevOps</h1>
-        <p class="subtitle">Enter organization details to continue.</p>
 
-        {% if error %}
-        <div class="error">{{ error }}</div>
-        {% endif %}
+<div class="container wide">
+    <h1>Configure Azure DevOps</h1>
+    <p class="subtitle">Join an existing team using a team code or configure a new team.</p>
 
-        <form method="post" action="/configure" id="configForm" >
-            <div class="field">
-                <label>Organization</label>
-                <input type="text" name="org" placeholder="e.g. AutomationOrgz" required  value="{{ org }}">
+    {% if error %}
+    <div class="error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/configure" id="configForm">
+        <div class="config-grid">
+            <!-- TEAM CODE -->
+            <div class="config-card">
+                <h3>Join Existing Team</h3>
+                <p class="section-subtitle">Enter a team code shared by your team admin.</p>
+                <div class="field">
+                    <label>Team Code</label>
+                    <input type="text" name="team_code" id="team_code" placeholder="TEAM-X8K2P1" oninput="toggleMode()">
+                    <small>Team configuration will be fetched automatically.</small>
+                </div>
             </div>
 
-            <div class="field">
-                <label>Project</label>
-                <input type="text" name="project" placeholder="e.g. TeamGovernance" required  value="{{ project }}">
-            </div>
+            <!-- CONFIG TEAM -->
+            <div class="config-card" id="config_section">
+                <h3>Configure Team</h3>
+                <p class="section-subtitle">Create a new team configuration.</p>
+                <div class="field">
+                    <label>Organization</label>
+                    <input type="text" id="org" name="org" placeholder="e.g. Buhler" value="{{ org | default('') }}">
+                </div>
 
-            <div class="field">
-                <label>Team</label>
-                <input type="text" name="team_name" placeholder="e.g. Backend Team" required  value="{{ team }}">
-            </div>
+                <div class="field">
+                    <label>Project</label>
+                    <input type="text" id="project" name="project" placeholder="e.g. BPA" value= "{{ project | default('') }}">
+                </div>
 
-            <div class="field">
-                <label>Authentication</label>
-                    <select id="auth_type" name="auth_type" onchange="toggleAuth()" required>
-                        <option value="OAUTH" {% if auth_type == "OAUTH" %}selected{% endif %}>OAuth</option>
-                        <option value="PAT" {% if auth_type == "PAT" %}selected{% endif %}>PAT</option>
-                    </select>
+                <div class="field">
+                    <label>Team</label>
+                    <input type="text" id="team_name" name="team_name" placeholder="e.g. Backend Team"
+                        value="{{ team | default('') }}">
+                </div>
+
+                <div class="field">
+                    <label>Query URL</label>
+                    <input type="text" id="query_url" name="query_url" placeholder="Paste Azure DevOps Query URL"
+                        value="{{ query_url | default('') }}">
+                </div>
+            </div>
+        </div>
+
+        <!-- AUTH -->
+        <div class="bottom-section">
+            <h3>Authentication</h3>
+            <div class="field auth-field">
+                <label>Authentication Type</label>
+                <select id="auth_type" name="auth_type" onchange="toggleAuth()" required>
+                    <option value="OAUTH" {% if auth_type=="OAUTH" %}selected{% endif %}>OAuth</option>
+                    <option value="PAT" {% if auth_type=="PAT" %}selected{% endif %}>PAT</option>
+                </select>
             </div>
 
             <div id="pat_section" class="field">
@@ -50,32 +76,68 @@ Governance
             </div>
 
             <button type="submit" id="submitBtn">Continue</button>
-        </form>
-    </div>
+        </div>
+    </form>
+</div>
 
-    <script>
-        function toggleAuth() {
-            const auth = document.getElementById("auth_type").value;
-            const patSection = document.getElementById("pat_section");
-            const token = document.getElementById("token");
+<script>
 
-            if (auth === "PAT") {
-                patSection.style.display = "block";
-                token.required = true;
-            } else {
-                patSection.style.display = "none";
-                token.required = false;
-                token.value = "";
-            }
+function toggleAuth() {
+    const auth = document.getElementById("auth_type").value;
+    const patSection = document.getElementById("pat_section");
+    const token = document.getElementById("token");
+
+    if (auth === "PAT") {
+        patSection.style.display = "block";
+        token.required = true;
+    } else {
+        patSection.style.display = "none";
+        token.required = false;
+        token.value = "";
+    }
+}
+
+function toggleMode() {
+    const teamCode = document.getElementById("team_code").value.trim();
+    const fields = ["org", "project", "team_name", "query_url"];
+    const hasCode = teamCode.length > 0;
+
+    fields.forEach(id => {
+        const el = document.getElementById(id);
+        if (hasCode) {
+            el.disabled = true;
+            el.required = false;
+        } else {
+            el.disabled = false;
+            el.required = true;
         }
+    });
+}
 
-        document.getElementById("configForm").addEventListener("submit", function () {
-            const btn = document.getElementById("submitBtn");
-            btn.disabled = true;
-            btn.innerText = "Connecting...";
-        });
+document.getElementById("configForm").addEventListener("submit", function (e) {
+    const teamCode = document.getElementById("team_code").value.trim();
+    const org = document.getElementById("org").value.trim();
+    const project = document.getElementById("project").value.trim();
+    const team = document.getElementById("team_name").value.trim();
+    const query = document.getElementById("query_url").value.trim();
+    const hasTeamCode = teamCode.length > 0;
+    const hasDetails = org && project && team && query;
 
-        toggleAuth();
-    </script>
+    // Must have either: team code OR all details
+    if (!hasTeamCode && !hasDetails) {
+        e.preventDefault();
+        alert("Please enter either a Team Code or Team Details.");
+        return;
+    }
+
+    const btn = document.getElementById("submitBtn");
+    btn.disabled = true;
+    btn.innerText = "Connecting...";
+});
+
+toggleAuth();
+toggleMode();
+
+</script>
 
 {% endblock %}

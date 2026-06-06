@@ -20,7 +20,7 @@ SCOPES = [
     "499b84ac-1321-427f-aa17-267ca6975798/vso.work",
     "499b84ac-1321-427f-aa17-267ca6975798/vso.project"
 ]
-def get_auth_headers(token):
+def get_auth_headers(token,):
     return {
         "Authorization":
         f"Bearer {token}"

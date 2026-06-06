@@ -1,6 +1,7 @@
 from sqlalchemy import (Boolean,Column,Integer,String,DateTime, ForeignKey, Text)
 from datetime import datetime
 from app.db.database import (Base)
+from sqlalchemy.orm import relationship
 class User(Base):
 
     __tablename__ = "users"
@@ -32,7 +33,36 @@ class User(Base):
         default="EMAIL"
     )
 
-    # DevOps config
+    devops_auth_type = Column(
+        String,
+        nullable=True
+    )
+
+    token = Column(
+        Text,
+        nullable=True
+    )
+    
+    team_id =Column(
+        Integer,
+        ForeignKey("team.id"),
+        nullable= True
+    )
+    team = relationship(
+        "Team",
+        backref="users"
+    )
+
+class Team(Base):
+    __tablename__ = (
+        "team"
+    )
+    
+    id = Column(
+        Integer,
+        primary_key=True    
+    )
+    
     org = Column(
         String,
         nullable=True
@@ -43,20 +73,21 @@ class User(Base):
         nullable=True
     )
 
-    team = Column(
+    team_name = Column(
         String,
         nullable=True
     )
-
-    devops_auth_type = Column(
+    
+    query_id = Column(
         String,
         nullable=True
     )
-
-    token = Column(
-        Text,
-        nullable=True
+    team_code = Column(
+        String,
+        unique=True,
+        nullable=False
     )
+    
     
 class Violation(Base):
 

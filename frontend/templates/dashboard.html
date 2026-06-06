@@ -1,56 +1,95 @@
 {% extends "base.html" %}
 
 {% block title %}
-Governance
+Dashboard
 {% endblock %}
 
 {% block extra_css %}
-<link
-    rel="stylesheet"
-    href="/static/css/dashboard.css"
-/>
+<link rel="stylesheet" href="/static/css/dashboard.css"/>
 {% endblock %}
 
 {% block content %}
 
-    <div class="container">
-        <h1>Dashboard</h1>
-        <p class="subtitle">Review configuration and validate work items.</p>
-
-        <div class="config-box">
-            <div class="row">
-                <span class="label">Organization</span>
-                <span class="value">{{ org }}</span>
-            </div>
-            <div class="row">
-                <span class="label">Project</span>
-                <span class="value">{{ project }}</span>
-            </div>
-            <div class="row">
-                <span class="label">Team</span>
-                <span class="value">{{ team }}</span>
-            </div>
-            <div class="row">
-                <span class="label">Authentication</span>
-                <span class="value">{{ auth_type }}</span>
-            </div>
+<div class="dashboard-container">
+    <!-- TEAM DETAILS -->
+    <div class="team-overview">
+        <div class="team-card">
+            <span class="label">Organization</span>
+            <span class="value">{{ org }}</span>
         </div>
 
-        <form method="post" action="/validate" id="validateForm">
-            <button type="submit" class="primary-btn" id="validateBtn">Validate Work Items</button>
-        </form>
+        <div class="team-card">
+            <span class="label">Project</span>
+            <span class="value">{{ project }}</span>
+        </div>
 
-        <form method="post" action="/reset">
-            <button type="submit" class="secondary-btn">Change Configuration</button>
+        <div class="team-card">
+            <span class="label">Team</span>
+            <span class="value">{{ team }}</span>
+        </div>
+
+        <div class="team-card">
+            <span class="label">Team Code</span>
+            <div class="team-code-box">
+                <span class="value" id="teamCode">{{ team_code }}</span>
+                <button class="copy-btn" onclick="copyTeamCode()" type="button">Copy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VALIDATE BUTTON -->
+    <div class="validation-section">
+        <form method="post" action="/validate" id="validateForm">
+            <button type="submit" class="validate-btn" id="validateBtn">Run Validation</button>
         </form>
     </div>
 
-    <script>
-        document.getElementById("validateForm").addEventListener("submit", function () {
-            const btn = document.getElementById("validateBtn");
-            btn.disabled = true;
-            btn.innerText = "Validating...";
-        });
-    </script>
+    <!-- ANALYTICS -->
+    <div class="analytics-grid">
+        <div class="analytics-card">
+            <div class="card-icon">📁</div>
+            <h3>Past Work Items</h3>
+            <p>View previously completed or historical work items.</p>
+        </div>
+
+        <div class="analytics-card">
+            <div class="card-icon">👤</div>
+            <h3>Unassigned Work Items</h3>
+            <p>Work items with no assignee.</p>
+        </div>
+
+        <div class="analytics-card">
+            <div class="card-icon">🏃</div>
+            <h3>Unassigned To Sprint</h3>
+            <p>Work items not mapped to any sprint.</p>
+        </div>
+
+        <div class="analytics-card">
+            <div class="card-icon">📈</div>
+            <h3>Work Item Tracking</h3>
+            <p>Track work item movement and status.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyTeamCode() {
+    const code = document.getElementById("teamCode").innerText;
+    const btn = document.querySelector(".copy-btn");
+    navigator.clipboard.writeText(code);
+    btn.innerText = "Copied";
+    btn.classList.add("copied");
+    setTimeout(() => {
+        btn.innerText = "Copy";
+        btn.classList.remove("copied");
+    }, 2500);
+}
+
+document.getElementById("validateForm").addEventListener("submit", function () {
+    const btn = document.getElementById("validateBtn");
+    btn.disabled = true;
+    btn.innerText = "Running Validation...";
+});
+</script>
 
 {% endblock %}

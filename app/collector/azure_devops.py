@@ -1,9 +1,10 @@
+import re
 import requests
 from app.config.settings import API_VERSION, get_auth_headers
 from urllib.parse import quote
 from datetime import datetime, timezone
 
-BASE_URL = f"https://dev.azure.com/"
+BASE_URL = f"https://dev.azure.com"
 
 def test_connection(org, token):
     url = f"{BASE_URL}/{org}/_apis/projects?api-version={API_VERSION}"
@@ -46,22 +47,25 @@ def validate_devops_config(org, project, team, token):
         print("VALIDATION ERROR:", str(e))
         return (False, "VALIDATION_ERROR")
 
-def get_work_items(parent_sprint, org, project, token):
-    url = f"{BASE_URL}/{org}/{project}/_apis/wit/wiql?api-version={API_VERSION}"
-    query = {
-        "query": f"""
-        SELECT [System.Id]
-        FROM WorkItems
-        WHERE [System.TeamProject] = '{project}'
-        AND [System.IterationPath]
-        UNDER '{parent_sprint}'
-        """
-    }
-    response = requests.post(
-        url,
-        json=query,
-        headers=get_auth_headers(token)
-    )
+def get_team_details(org,project,team,token):
+    url=f"https://dev.azure.com/{org}/_apis/projects/{project}/teams/{team}/members?api-version=7.1"
+    response = requests.get(url, headers=get_auth_headers(token))
+    return response.json()
+
+def normalize_query_url(query_url):
+    query_url=query_url.rstrip("/")
+    if '/' in query_url:
+        id =query_url.split("/")[-1]
+        return id
+    return query_url
+
+def get_work_items(query_url, org, project, token):
+    query_id = normalize_query_url(query_url)
+    url = f"{BASE_URL}/{org}/{project}/_apis/wit/wiql/{query_id}?api-version={API_VERSION}"    
+    response = requests.get(url, headers=get_auth_headers(token))
+    if not response.ok:
+        raise Exception(f"Query failed [{response.status_code}]: {response.text}")
+    
     data = response.json()
     ids=[]
     if (data is None or "workItems" not in data or len(data["workItems"])==0):
@@ -147,3 +151,19 @@ def get_sprint_order(sprint_tree):
     ):
         order[normalize_iteration_path(child["path"])]=index
     return order
+
+def get_all_iterations(org, project, token):
+    url = (
+        f"{BASE_URL}/{org}/{project}"
+        "/_apis/wit/classificationnodes/iterations"
+        f"?$depth=10"
+        f"&api-version={API_VERSION}"
+    )
+
+    response = requests.get(
+        url,
+        headers=get_auth_headers(token)
+    )
+
+    response.raise_for_status()
+    return response.json()

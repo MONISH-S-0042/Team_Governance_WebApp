@@ -1,100 +1,168 @@
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: "Segoe UI", sans-serif;
+.dashboard-container {
+    padding: 24px;
+    max-width: 1300px;
+    margin: auto;
 }
 
-body {
-    min-height: 100vh;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    background: #f8fafc;
-    color: #0f172a;
-    padding: 20px;
+/* TEAM DETAILS */
+
+.team-overview {
+    display: grid;
+    grid-template-columns:
+        repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 28px;
 }
 
-.container {
-    width: 100%;
-    max-width: 420px;
+.team-card {
     background: white;
-    border-radius: 18px;
-    padding: 28px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    border-radius: 16px;
+    padding: 22px 20px;
+    border: 1px solid #e5e7eb;
+    box-shadow:
+        0 1px 4px rgba(0, 0, 0, 0.04);
+
+    transition: 0.2s ease;
 }
 
-h1 {
-    font-size: 30px;
-    margin-bottom: 6px;
-}
-
-.subtitle {
-    font-size: 14px;
-    color: #64748b;
-    margin-bottom: 24px;
-}
-
-.config-box {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    padding: 18px;
-    margin-bottom: 22px;
-}
-
-.row {
-    display: flex;
-    justify-content: space-between;
-    margin-bottom: 14px;
-}
-
-.row:last-child {
-    margin-bottom: 0;
+.team-card:hover {
+    transform: translateY(-1px);
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 .label {
-    color: #64748b;
-    font-size: 14px;
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #6b7280;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
 .value {
-    font-weight: 600;
-    font-size: 14px;
-    text-align: right;
+    display: block;
+    font-size: 20px;
+    font-weight: 650;
+    color: #111827;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.primary-btn {
-    width: 100%;
-    height: 50px;
+/* TEAM CODE */
+
+.team-code-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.copy-btn {
     border: none;
-    border-radius: 14px;
-    background: #2563eb;
-    color: white;
-    font-size: 15px;
-    font-weight: 600;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 14px;
     cursor: pointer;
     transition: 0.2s ease;
+    min-width: 80px;
 }
 
-.primary-btn:hover {
+.copy-btn:hover {
+    transform: translateY(-1px);
+}
+
+.copy-btn.copied {
+    opacity: 0.85;
+}
+
+/* VALIDATION */
+
+.validation-section {
+    margin-top: 30px;
+    margin-bottom: 30px;
+    text-align: center;
+}
+
+.validate-btn {
+    width: 320px;
+    padding: 16px;
+    border: none;
+    border-radius: 14px;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s;
+    background: #2563eb;
+    color: white;
+}
+
+.validate-btn:hover {
+    transform: translateY(-2px);
     background: #1d4ed8;
 }
 
-.secondary-btn {
-    width: 100%;
-    height: 46px;
-    border: 1px solid #cbd5e1;
-    border-radius: 14px;
-    background: white;
-    color: #334155;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    margin-top: 12px;
-    transition: 0.2s ease;
+.validate-btn:disabled {
+    opacity: 0.75;
+    cursor: not-allowed;
 }
 
-.secondary-btn:hover {
-    background: #f1f5f9;
+/* ANALYTICS */
+
+.analytics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
+}
+
+.analytics-card {
+    background: white;
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 2px 14px rgba(0, 0, 0, 0.08);
+    transition: 0.2s;
+    cursor: pointer;
+}
+
+.analytics-card:hover {
+    transform: translateY(-4px);
+}
+
+.card-icon {
+    font-size: 34px;
+    margin-bottom: 16px;
+}
+
+.analytics-card h3 {
+    margin-bottom: 12px;
+}
+
+.analytics-card p {
+    color: #666;
+    line-height: 1.5;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1000px) {
+    .team-overview {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .analytics-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 650px) {
+    .team-overview {
+        grid-template-columns: 1fr;
+    }
+
+    .validate-btn {
+        width: 100%;
+    }
 }

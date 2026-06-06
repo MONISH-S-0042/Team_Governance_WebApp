@@ -1,0 +1,35 @@
+import secrets
+import string
+from app.db.database import SessionLocal
+from app.db.models import Team
+
+def generate_team_code():
+    chars = (
+        string.ascii_uppercase
+        + string.digits
+    )
+    return (
+        "TEAM-"
+        + "".join(
+            secrets.choice(chars)
+            for _ in range(6)
+        )
+    )
+
+
+def get_unique_team_code():
+    db = SessionLocal()
+    try:
+        while True:
+            code = generate_team_code()
+            exists = (
+                db.query(Team)
+                .filter(
+                    Team.team_code == code
+                )
+                .first()
+            )
+            if not exists:
+                return code
+    finally:
+        db.close()

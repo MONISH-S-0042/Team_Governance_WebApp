@@ -79,8 +79,8 @@ def callback(request: Request, code: str, state: str):
                 db.refresh(user)
             else:
                 # validate only if team already configured
-                if user.org and user.project and user.team:
-                    success, message = validate_devops_config(user.org, user.project, user.team, access_token)
+                if user.team and user.team.org and user.team.project and user.team.team_name:
+                    success, message = validate_devops_config(user.team.org, user.team.project, user.team.team_name, access_token)
                     if not success:
                         return RedirectResponse(url=f"/configure?error={message}", status_code=303)
                 user.token = encrypt_secret(access_token)
@@ -99,8 +99,8 @@ def callback(request: Request, code: str, state: str):
         if not user:
             return RedirectResponse(url="/login", status_code=303)
         
-        if user.org and user.project and user.team:
-            success, message = validate_devops_config(user.org, user.project, user.team, access_token)
+        if user.team and user.team.org and user.team.project and user.team.team_name:
+            success, message = validate_devops_config(user.team.org, user.team.project, user.team.team_name, access_token)
             if not success:
                 return RedirectResponse(url=f"/configure?error={message}", status_code=303)
         user.token = encrypt_secret(access_token)
