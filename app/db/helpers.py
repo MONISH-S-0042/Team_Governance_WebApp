@@ -1,7 +1,8 @@
+from datetime import datetime
 import secrets
 import string
 from app.db.database import SessionLocal
-from app.db.models import Team
+from app.db.models import Sprint, Team
 
 def generate_team_code():
     chars = (
@@ -33,3 +34,16 @@ def get_unique_team_code():
                 return code
     finally:
         db.close()
+        
+def get_current_team_sprint(db, team_id):
+    today = datetime.utcnow()
+    sprint = db.query(Sprint).filter(
+        Sprint.team_id == team_id,
+        Sprint.start_date <= today,
+        Sprint.end_date >= today
+    ).first()
+
+    if not sprint:
+        raise Exception("No active sprint configured. Please update sprint.")
+
+    return sprint

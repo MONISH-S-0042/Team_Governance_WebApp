@@ -1,15 +1,17 @@
+from datetime import datetime
+
 from fastapi import FastAPI, Request, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
-from app.db.helpers import get_unique_team_code
+from app.db.helpers import get_current_team_sprint, get_unique_team_code
 from app.routes.oauth import router as oauth_router
 from app.routes.auth import router as auth_router
-from app.collector.azure_devops import current_sprint_iteration, get_all_iterations, get_current_sprint, get_iteration_tree, get_team_details, get_work_item_details, get_work_items, normalize_query_url, validate_devops_config
+from app.collector.azure_devops import get_sprint_data, get_team_details, get_work_items, normalize_query_url, validate_devops_config
 from app.services.governance_service import run_governance
 from app.db.database import Base, engine, SessionLocal
-from app.db.models import Team, User, Violation
+from app.db.models import Sprint, Team, User, Violation
 from app.services.violation_service import save_user_violations
 from app.utils.encryption import encrypt_secret, decrypt_secret
 
@@ -128,14 +130,29 @@ def configure_team(
                 db.add(new_team)
                 db.flush()
                 user.team = new_team
-        if auth_type == "PAT":
-            success, message = validate_devops_config(org, project, team, token)
-            if not success:
-                return RedirectResponse(url=f"/configure?error={message}", status_code=303)
-            user.token = encrypt_secret(token)
-            user.devops_auth_type = "PAT"
-            db.commit()
-            return RedirectResponse(url="/dashboard", status_code=303)
+            if auth_type == "PAT":
+                # Keep existing token
+                if not token and user.token:
+                    try:
+                        token = decrypt_secret(user.token)
+                    except Exception:
+                        token = None
+
+                # No PAT at all
+                if not token:
+                    return RedirectResponse(url="/configure?error=PAT token required", status_code=303)
+
+                success, message = validate_devops_config(org, project, team_name, token)
+                if not success:
+                    return RedirectResponse(url=f"/configure?error={message}", status_code=303)
+
+                # Save only if new PAT entered
+                if success:
+                    user.token = encrypt_secret(token)
+
+                user.devops_auth_type = "PAT"
+                db.commit()
+                return RedirectResponse(url="/dashboard", status_code=303)
 
         # Microsoft users already have OAuth token
         if user.auth_provider == "MICROSOFT":
@@ -177,7 +194,13 @@ def dashboard(request: Request):
             return RedirectResponse(url="/login", status_code=303)   
         if not (user.team and user.team.org):
             return RedirectResponse(url="/configure", status_code=303)
-
+        current_sprint = None
+        sprint_parent = None
+        if user.team_id:
+            sprint = get_current_team_sprint(db, user.team_id)
+            if sprint:
+                current_sprint = sprint.sprint_name
+                sprint_parent = sprint.sprint_parent
         return templates.TemplateResponse(
             request=request,
             name="dashboard.html",
@@ -186,11 +209,105 @@ def dashboard(request: Request):
                 "project": user.team.project,
                 "team": user.team.team_name,
                 "auth_type": user.devops_auth_type,
-                "team_code":user.team.team_code
+                "team_code":user.team.team_code,
+                "current_sprint":current_sprint,
+                "sprint_parent":sprint_parent
             }
         )
     finally:
         db.close()
+        
+@app.get("/configure-sprint")
+def configure_sprint_page(request: Request):
+    user_id = request.session.get("user_id")
+    if not user_id:
+        return RedirectResponse("/login", status_code=303)
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            return RedirectResponse("/login", status_code=303)
+
+        existing_parent = ""
+        sprint = db.query(Sprint).filter(Sprint.team_id == user.team_id).first()
+        if sprint:
+            existing_parent = sprint.sprint_parent
+
+        return templates.TemplateResponse(
+            request=request,
+            name="configure_sprint.html",
+            context={"current_parent": existing_parent}
+        )
+    finally:
+        db.close()     
+        
+@app.post("/configure-sprint")
+def configure_sprint(request: Request, sprint_parent: str = Form(...)):
+    user_id = request.session.get("user_id")
+    if not user_id:
+        return RedirectResponse("/login", status_code=303)
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            return RedirectResponse("/login", status_code=303)
+        team = user.team
+        if not team:
+            return RedirectResponse("/configure?error=Configure team first", status_code=303)
+        token = None
+        try:
+            if user.token:
+                token = decrypt_secret(user.token)
+        except Exception:
+            token = None
+
+        if not token:
+            return RedirectResponse("/configure-sprint?error=Authentication required", status_code=303)
+
+        # fetch sprint data
+        sprint_data = get_sprint_data(
+            org=team.org,
+            project=team.project,
+            sprint_parent=sprint_parent,
+            token=token
+        )
+        if not sprint_data:
+            return RedirectResponse("/configure-sprint?error=No sprints found", status_code=303)
+        # delete old
+        db.query(Sprint).filter(Sprint.team_id == team.id).delete()
+        today = datetime.utcnow()
+        has_current = False
+
+        for sprint in sprint_data:
+            is_active = (sprint["start_date"].date() <= today.date() <= sprint["end_date"].date())
+            if is_active:
+                has_current = True
+            db.add(
+                Sprint(
+                    team_id=team.id,
+                    sprint_parent=sprint["parent"],
+                    sprint_name=sprint["name"],
+                    sprint_path=sprint["path"],
+                    start_date=sprint["start_date"],
+                    end_date=sprint["end_date"],
+                    is_active=is_active
+                )
+            )
+        db.commit()
+        # no active sprint
+        if not has_current:
+            db.query(Sprint).filter(Sprint.team_id == team.id).delete()
+            db.commit()
+            return RedirectResponse(
+                "/configure-sprint?error=No current sprint found for this parent",
+                status_code=303
+            )
+        return RedirectResponse("/dashboard", status_code=303)
+    finally:
+        db.close() 
+        
         
 @app.post("/validate")
 def validate_team(request: Request):
@@ -204,7 +321,7 @@ def validate_team(request: Request):
             return RedirectResponse(url="/login?error=Login first", status_code=303)
         # config missing
         if not (user.team and user.team.org and user.team.project and user.team.team_name and user.team.query_id):
-            return RedirectResponse(url="/configure?error=Configure team first", status_code=303)
+            return RedirectResponse(url="/configure?error=Configure team/query id first", status_code=303)
         # no token
         if not user.token:
             return RedirectResponse(url="/configure?error=Connect DevOps first", status_code=303)
@@ -234,7 +351,7 @@ def validate_team(request: Request):
                 return RedirectResponse(url="/configure?error=Project or Team not found", status_code=303)
             return RedirectResponse(url="/configure?error=Validation failed", status_code=303)
         # RUN GOVERNANCE
-        result = run_governance(user.team.org, user.team.project, user.team.team_name, token, user.team.query_id)
+        result = run_governance(user)
         violations = result.get("violations", [])
         save_user_violations(user, violations)
         return RedirectResponse(url="/violations", status_code=303)
@@ -329,8 +446,9 @@ def get_items(request: Request):
         org = user.team.org
         project = user.team.project
         team = user.team.team_name
+        query_url= user.team.query_id
         token = decrypt_secret(user.token)
-        return get_work_items("https://dev.azure.com/buhlergroup/BPA/_queries/query/43641d23-51a0-4e2b-bc88-a10b6d48223f/",org,project, token)
+        return get_work_items(query_url,org,project, token)
         # return get_work_item_details("1736975",org, token)
     return {"user":"no"}
 
@@ -344,12 +462,11 @@ def sprint(request: Request):
         project = user.team.project
         team = user.team.team_name
         token = decrypt_secret(user.token)
-        current_sprint = get_current_sprint(org,project,team,token)["path"]
-        iteration_tree = get_iteration_tree(current_sprint, org, project, token)
-        return get_all_iterations(org, project, token)
+        return get_sprint_data(org,project,"2026.PI2.1",token)\
+        # return current_sprint
 
     return {"user":"no"}
-    
+
 @app.get("/test-teams")
 def get_team(request:Request):
     user_id = request.session.get("user_id")

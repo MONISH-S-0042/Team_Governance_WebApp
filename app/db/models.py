@@ -88,7 +88,6 @@ class Team(Base):
         nullable=False
     )
     
-    
 class Violation(Base):
 
     __tablename__ = (
@@ -134,7 +133,51 @@ class Violation(Base):
     current_sprint = Column(
         String
     )
-
     expected_sprint = Column(
         String
+    )
+    
+class Sprint(Base):
+
+    __tablename__ = "sprints"
+
+    id = Column(
+        Integer,
+        primary_key=True
+    )
+
+    team_id = Column(
+        Integer,
+        ForeignKey("team.id"),
+        nullable=False
+    )
+
+    sprint_parent = Column(
+        String,
+        nullable=False
+    )
+
+    sprint_name = Column(
+        String,
+        nullable=False
+    )
+
+    sprint_path = Column(
+        String,
+        nullable=False
+    )
+
+    start_date = Column(
+        DateTime,
+        nullable=True
+    )
+
+    end_date = Column(
+        DateTime,
+        nullable=True
+    )
+
+    is_active = Column(
+        Boolean,
+        default=False
     )

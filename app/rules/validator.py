@@ -1,4 +1,5 @@
 BASE_URL = f"https://dev.azure.com/"
+from app.collector.azure_devops import normalize_iteration_path
 from app.rules.validation_rules import (
     check_sprint_violation,
     check_assignee_violation
@@ -13,7 +14,7 @@ def validate_work_items(work_items,current_iteration,sprint_order,org, project):
         return []
     for item in work_items["value"]:
         fields=item["fields"]
-        iteration_path=fields.get("System.IterationPath")
+        iteration_path=normalize_iteration_path(fields.get("System.IterationPath"))
         assigned=fields.get("System.AssignedTo")
         item_violations=[]
         assigned_to = {

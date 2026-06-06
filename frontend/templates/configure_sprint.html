@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}
+  Configure Sprint
+{% endblock %}
+
+{% block extra_css %}
+  <link rel="stylesheet" href="/static/css/configure_sprint.css" />
+{% endblock %}
+
+{% block content %}
+  <div class="sprint-container">
+    <div class="sprint-card">
+      <h1>Configure Sprint</h1>
+
+      <p class="subtitle">Enter the current sprint parent (for example: PI14) to fetch and cache sprint details.</p>
+
+      {% if error %}
+        <div class="error">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="/configure-sprint" id="sprintForm">
+        <div class="field">
+          <label>Current Sprint Parent</label>
+
+          <input type="text" name="sprint_parent" id="sprint_parent" placeholder="e.g. PI14" required value="{{ current_parent }}" />
+
+          <small>Example: PI14, Release 4, Program Increment 12</small>
+        </div>
+
+        <div class="info-box">
+          <div class="info-title">What happens?</div>
+
+          <ul>
+            <li>Existing sprint data for your team will be replaced.</li>
+
+            <li>Child sprints under this parent will be fetched from Azure DevOps.</li>
+
+            <li>Current sprint will be detected based on today’s date.</li>
+          </ul>
+        </div>
+
+        <button type="submit" id="submitBtn">Fetch Sprint Data</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('sprintForm').addEventListener('submit', function () {
+      const btn = document.getElementById('submitBtn')
+    
+      btn.disabled = true
+    
+      btn.innerText = 'Fetching Sprints...'
+    })
+  </script>
+{% endblock %}

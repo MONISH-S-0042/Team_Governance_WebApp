@@ -71,8 +71,8 @@ Governance
             </div>
 
             <div id="pat_section" class="field">
-                <label>PAT Token</label>
-                <input type="password" name="token" id="token" placeholder="Paste your PAT">
+                <label >PAT Token</label>
+                <input type="password" name="token" id="token" placeholder="Paste your PAT / Leave empty to keep current PAT">
             </div>
 
             <button type="submit" id="submitBtn">Continue</button>
@@ -89,7 +89,7 @@ function toggleAuth() {
 
     if (auth === "PAT") {
         patSection.style.display = "block";
-        token.required = true;
+        token.required = false;
     } else {
         patSection.style.display = "none";
         token.required = false;

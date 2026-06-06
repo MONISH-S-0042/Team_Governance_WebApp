@@ -53,7 +53,7 @@ Governance
             <div class="section-title">Violations</div>
             <ul style="padding-left: 20px; line-height: 1.8; color: #334155;">
                 {% for v in item.violations %}
-                <li>{{ v.violation_type if v.violation_type else v }}</li>
+                <li>{{ v.type if v.type else v }}</li>
                 {% endfor %}
             </ul>
         </div>
