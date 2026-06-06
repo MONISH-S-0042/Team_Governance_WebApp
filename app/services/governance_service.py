@@ -28,7 +28,7 @@ def run_governance(user):
         # VALIDATE
         sprint_order = get_sprint_order(db,user.team_id)
         violations = validate_work_items(work_items, current_sprint.sprint_path,sprint_order, org, project)
-
+        db.close()
         return {
             "violation_count": len(violations),
             "violations": violations,

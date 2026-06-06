@@ -34,7 +34,7 @@ def check_sprint_violation(iteration_path, current_iteration, assigned, sprint_o
     parts = iteration_path.split("\\")
 
     # Only PI assigned, not sprint
-    if len(parts) <= 2:
+    if len(parts) < len(current_iteration.split("\\")):
         return {
             "violation_type": "UNASSIGNED_TO_SPRINT",
             "message": "Assigned only to PI, not sprint."
