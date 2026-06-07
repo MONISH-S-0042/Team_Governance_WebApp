@@ -42,6 +42,7 @@ def validate_work_items(work_items,current_iteration,sprint_order,org, project):
                     "created_date":fields.get("System.CreatedDate"),
                     "tags":fields.get("System.Tags"),
                     "violations":item_violations,
+                    "work_item_type":fields.get("System.WorkItemType"),
                     "work_item_url":(
                         f"{BASE_URL}/{org}/{project}"
                         f"/_workitems/edit/{item['id']}"

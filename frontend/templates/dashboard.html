@@ -1,96 +1,120 @@
 {% extends 'base.html' %}
 
 {% block title %}
-  Dashboard
+Dashboard
 {% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="/static/css/dashboard.css" />
+<link rel="stylesheet" href="/static/css/dashboard.css"/>
 {% endblock %}
 
-{% block content %}
-  <div class="dashboard-container">
+{% block content %} 
+
+<div class="dashboard-container">
     <!-- TEAM DETAILS -->
     <div class="team-overview">
-      <div class="team-card">
-        <span class="label">Organization</span>
-        <span class="value">{{ org }}</span>
-      </div>
-      <div class="team-card">
-        <span class="label">Project</span>
-        <span class="value">{{ project }}</span>
-      </div>
-      <div class="team-card">
-        <span class="label">Team</span>
-        <span class="value">{{ team }}</span>
-      </div>
-      <div class="team-card">
-        <span class="label">Team Code</span>
-        <div class="team-code-box">
-          <span class="value" id="teamCode">{{ team_code }}</span>
-          <button class="copy-btn" onclick="copyTeamCode()" type="button">Copy</button>
+        <div class="team-card">
+            <span class="label">Organization</span>
+            <span class="value">{{ org }}</span>
         </div>
-      </div>
-      <div class="team-card">
-        <span class="label">Sprint Parent</span>
-        <span class="value">{{ sprint_parent or 'Not Configured' }}</span>
-      </div>
-      <div class="team-card">
-        <span class="label">Current Sprint</span>
-        <span class="value">{{ current_sprint or 'Not Found' }}</span>
-      </div>
+
+        <div class="team-card">
+            <span class="label">Project</span>
+            <span class="value">{{ project }}</span>
+        </div>
+
+        <div class="team-card">
+            <span class="label">Team</span>
+            <span class="value">{{ team }}</span>
+        </div>
+
+        <div class="team-card">
+            <span class="label">Team Code</span>
+            <div class="team-code-box">
+                <span class="value" id="teamCode">{{ team_code }}</span>
+                <button class="copy-btn" onclick="copyTeamCode()" type="button">Copy</button>
+            </div>
+        </div>
+
+        <div class="team-card">
+            <span class="label">Sprint Parent</span>
+            <span class="value">{{ sprint_parent or "Not Configured" }}</span>
+        </div>
+
+        <div class="team-card">
+            <span class="label">Current Sprint</span>
+            <span class="value current-sprint">{{ current_sprint or "Not Found" }}</span>
+        </div>
     </div>
-    <!-- VALIDATE BUTTON -->
-    <div class="validation-section">
-      <form method="post" action="/validate" id="validateForm">
-        <button type="submit" class="validate-btn" id="validateBtn">Run Validation</button>
-      </form>
+    {% if sprint_error %}
+    <div class="warning-banner">
+        <span>⚠ {{ sprint_error }}</span>
+        <a href="/configure-sprint">Configure Sprint</a>
     </div>
+    {% endif %}
+    <!-- ACTION BAR -->
+    <div class="action-bar">
+        <form method="post" action="/validate" id="validateForm">
+            <button type="submit" class="validate-btn" id="validateBtn">Run Validation</button>
+        </form>
+    </div>
+
     <!-- ANALYTICS -->
     <div class="analytics-grid">
-      <div class="analytics-card">
-        <div class="card-icon">📁</div>
-        <h3>Past Work Items</h3>
-        <p>View previously completed or historical work items.</p>
-      </div>
+        <a href="/violations?type=past_sprint" class="analytics-card">
+            <div class="metric-header">
+                <span class="card-icon">📁</span>
+                <span class="metric-number">{{ past_work_items }}</span>
+            </div>
+            <h3>Past Work Items</h3>
+            <p>Assigned to old sprints</p>
+        </a>
 
-      <div class="analytics-card">
-        <div class="card-icon">👤</div>
-        <h3>Unassigned Work Items</h3>
-        <p>Work items with no assignee.</p>
-      </div>
+        <a href="/violations?type=unassigned_sprint" class="analytics-card">
+            <div class="metric-header">
+                <span class="card-icon">🏃</span>
+                <span class="metric-number">{{ unassigned_sprint }}</span>
+            </div>
+            <h3>Unassigned Sprint</h3>
+            <p>Assigned only to PI</p>
+        </a>
 
-      <div class="analytics-card">
-        <div class="card-icon">🏃</div>
-        <h3>Unassigned To Sprint</h3>
-        <p>Work items not mapped to any sprint.</p>
-      </div>
+        <a href="/violations?type=unassigned_person" class="analytics-card">
+            <div class="metric-header">
+                <span class="card-icon">👤</span>
+                <span class="metric-number">{{ unassigned_person }}</span>
+            </div>
+            <h3>Unassigned Person</h3>
+            <p>No assignee</p>
+        </a>
 
-      <div class="analytics-card">
-        <div class="card-icon">📈</div>
-        <h3>Work Item Tracking</h3>
-        <p>Track work item movement and status.</p>
-      </div>
+        <a href="/violations?type=all" class="analytics-card">
+            <div class="metric-header">
+                <span class="card-icon">📈</span>
+                <span class="metric-number">{{ violations_count }}</span>
+            </div>
+            <h3>All Work Items with Violation(s)</h3>
+            <p>Governance tracking</p>
+        </a>
     </div>
-  </div>
+<script>
+function copyTeamCode() {
+    const code = document.getElementById('teamCode').innerText;
+    const btn = document.querySelector('.copy-btn');
+    navigator.clipboard.writeText(code);
+    btn.innerText = 'Copied';
+    btn.classList.add('copied');
+    setTimeout(() => {
+        btn.innerText = 'Copy';
+        btn.classList.remove('copied');
+    }, 2500);
+}
 
-  <script>
-    function copyTeamCode() {
-      const code = document.getElementById('teamCode').innerText
-      const btn = document.querySelector('.copy-btn')
-      navigator.clipboard.writeText(code)
-      btn.innerText = 'Copied'
-      btn.classList.add('copied')
-      setTimeout(() => {
-        btn.innerText = 'Copy'
-        btn.classList.remove('copied')
-      }, 2500)
-    }
-    
-    document.getElementById('validateForm').addEventListener('submit', function () {
-      const btn = document.getElementById('validateBtn')
-      btn.disabled = true
-      btn.innerText = 'Running Validation...'
-    })
-  </script>
+document.getElementById('validateForm').addEventListener('submit', function () {
+    const btn = document.getElementById('validateBtn');
+    btn.disabled = true;
+    btn.innerText = 'Running...';
+});
+</script>
+
 {% endblock %}

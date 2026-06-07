@@ -110,7 +110,9 @@ class Violation(Base):
     work_item_id = Column(
         Integer
     )
-
+    work_item_type = Column(
+        String
+    )
     title = Column(
         String
     )

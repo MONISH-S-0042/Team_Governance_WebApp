@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import RedirectResponse
+from sqlalchemy import distinct
 from starlette.middleware.sessions import SessionMiddleware
 from app.db.helpers import get_current_team_sprint, get_unique_team_code
 from app.routes.oauth import router as oauth_router
@@ -196,11 +197,38 @@ def dashboard(request: Request):
             return RedirectResponse(url="/configure", status_code=303)
         current_sprint = None
         sprint_parent = None
+        sprint_error = None
         if user.team_id:
-            sprint = get_current_team_sprint(db, user.team_id)
-            if sprint:
-                current_sprint = sprint.sprint_name
-                sprint_parent = sprint.sprint_parent
+            try:
+                sprint = get_current_team_sprint(
+                    db,
+                    user.team_id
+                )
+
+                if sprint:
+                    current_sprint = sprint.sprint_name
+                    sprint_parent = sprint.sprint_parent
+
+            except Exception as e:
+                sprint_error = str(e)
+        past_work_items = db.query(Violation).filter(
+            Violation.user_id == user.id,
+            Violation.violation_text == "PAST_SPRINT"
+        ).count()
+
+        unassigned_sprint = db.query(Violation).filter(
+            Violation.user_id == user.id,
+            Violation.violation_text == "UNASSIGNED_TO_SPRINT"
+        ).count()
+
+        unassigned_person = db.query(Violation).filter(
+            Violation.user_id == user.id,
+            Violation.violation_text == "UNASSIGNED_TO_PERSON"
+        ).count()
+
+        violations_count = db.query(distinct(Violation.work_item_id)).filter(
+            Violation.user_id == user.id
+        ).count()
         return templates.TemplateResponse(
             request=request,
             name="dashboard.html",
@@ -211,7 +239,13 @@ def dashboard(request: Request):
                 "auth_type": user.devops_auth_type,
                 "team_code":user.team.team_code,
                 "current_sprint":current_sprint,
-                "sprint_parent":sprint_parent
+                "sprint_parent":sprint_parent,
+                "sprint_error":sprint_error,
+                "past_work_items": past_work_items,
+                "unassigned_sprint": unassigned_sprint,
+                "unassigned_person": unassigned_person,
+                "violations_count":violations_count
+                
             }
         )
     finally:
@@ -228,7 +262,7 @@ def configure_sprint_page(request: Request):
         user = db.query(User).filter(User.id == user_id).first()
         if not user:
             return RedirectResponse("/login", status_code=303)
-
+        error = request.query_params.get("error")
         existing_parent = ""
         sprint = db.query(Sprint).filter(Sprint.team_id == user.team_id).first()
         if sprint:
@@ -237,7 +271,7 @@ def configure_sprint_page(request: Request):
         return templates.TemplateResponse(
             request=request,
             name="configure_sprint.html",
-            context={"current_parent": existing_parent}
+            context={"current_parent": existing_parent,"error":error}
         )
     finally:
         db.close()     
@@ -350,6 +384,11 @@ def validate_team(request: Request):
             if reason == "INVALID_TEAM":
                 return RedirectResponse(url="/configure?error=Project or Team not found", status_code=303)
             return RedirectResponse(url="/configure?error=Validation failed", status_code=303)
+        
+        try:
+            get_current_team_sprint(db, user.team_id)
+        except Exception as e:
+            return RedirectResponse(url=f"/configure-sprint?error={str(e)}", status_code=303)
         # RUN GOVERNANCE
         result = run_governance(user)
         violations = result.get("violations", [])
@@ -359,57 +398,97 @@ def validate_team(request: Request):
         db.close()
         
 @app.get("/violations")
-def violations_page(request: Request):
+def governance(
+    request: Request,
+    type: str = "all",
+    person: str = None,
+    work_item_type: str = None,
+    state: str = None
+):
     user_id = request.session.get("user_id")
     if not user_id:
-        return RedirectResponse(url="/login", status_code=303)
+        return RedirectResponse("/login", status_code=303)
 
     db = SessionLocal()
     try:
-        rows = db.query(Violation).filter(Violation.user_id == user_id).all()
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            return RedirectResponse("/login", status_code=303)
+            
+        query = db.query(Violation).filter(Violation.user_id == user.id)
 
+        # FILTER TYPE
+        mapping = {
+            "past_sprint": "PAST_SPRINT",
+            "unassigned_sprint": "UNASSIGNED_TO_SPRINT",
+            "unassigned_person": "UNASSIGNED_TO_PERSON"
+        }
+        if type != "all":
+            violation_type = mapping.get(type)
+            if violation_type:
+                query = query.filter(Violation.violation_text == violation_type)
+
+        # PERSON FILTER
+        if person and type != "unassigned_person":
+            query = query.filter(Violation.assigned_to == person)
+
+        # WORK ITEM TYPE
+        if work_item_type:
+            query = query.filter(Violation.work_item_type == work_item_type)
+
+        # STATE FILTER
+        if state:
+            query = query.filter(Violation.state == state)
+        db_rows = query.order_by(Violation.id.desc()).all()
+
+        # GROUP BY WORK ITEM
         grouped = {}
-        for row in rows:
+        for row in db_rows:
             if row.work_item_id not in grouped:
                 grouped[row.work_item_id] = {
                     "id": row.work_item_id,
                     "title": row.title,
-                    "assigned_to": {"person": row.assigned_to},
+                    "work_item_type": row.work_item_type,
+                    "assigned_to": row.assigned_to,
                     "state": row.state,
-                    "current_sprint":row.current_sprint,
-                    "expected_sprint":row.expected_sprint,
                     "work_item_url": row.work_item_url,
+                    "current_sprint": row.current_sprint,
+                    "expected_sprint": row.expected_sprint,
                     "violations": []
                 }
             grouped[row.work_item_id]["violations"].append(row.violation_text)
 
         violations = list(grouped.values())
 
+        persons = [p[0] for p in db.query(Violation.assigned_to).filter(
+            Violation.user_id == user.id,
+            Violation.assigned_to != None
+        ).distinct().all()]
+
+        work_item_types = [w[0] for w in db.query(Violation.work_item_type).filter(
+            Violation.user_id == user.id,
+            Violation.work_item_type != None
+        ).distinct().all()]
+
+        states = [s[0] for s in db.query(Violation.state).filter(
+            Violation.user_id == user.id,
+            Violation.state != None
+        ).distinct().all()]
+
         return templates.TemplateResponse(
             request=request,
             name="violations.html",
-            context={"violations": violations}
+            context={
+                "violations": violations,
+                "persons": persons,
+                "work_item_types": work_item_types,
+                "states": states,
+                "selected_type": type,
+                "selected_person": person,
+                "selected_work_item_type": work_item_type,
+                "selected_state": state,
+            }
         )
-    finally:
-        db.close()
-        
-@app.post("/reset")
-def reset_config(request: Request):
-    user_id = request.session.get("user_id")
-    if not user_id:
-        return RedirectResponse(url="/login", status_code=303)
-
-    db = SessionLocal()
-    try:
-        user = db.query(User).filter(User.id == user_id).first()
-        if user and user.team:
-            user.team.org = None
-            user.team.project = None
-            user.team.team_name = None
-            user.team.query_id = None
-            db.query(Violation).filter(Violation.user_id == user.id).delete()
-            db.commit()
-        return RedirectResponse(url="/configure", status_code=303)
     finally:
         db.close()
         
@@ -420,6 +499,7 @@ def logout(request: Request):
         url="/login",
         status_code=303
     )
+    
     
     
     
