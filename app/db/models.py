@@ -183,3 +183,123 @@ class Sprint(Base):
         Boolean,
         default=False
     )
+    
+class WorkItem(Base):
+
+    __tablename__ = (
+        "work_items"
+    )
+
+    id = Column(
+        Integer,
+        primary_key=True
+    )
+
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id"),
+        nullable=False
+    )
+
+    work_item_id = Column(
+        Integer,
+        nullable=False,
+        index=True
+    )
+
+    work_item_type = Column(
+        String,
+        nullable=True
+    )
+
+    title = Column(
+        String,
+        nullable=False
+    )
+
+    assigned_to = Column(
+        String,
+        nullable=True
+    )
+
+    state = Column(
+        String,
+        nullable=True
+    )
+
+    work_item_url = Column(
+        Text,
+        nullable=True
+    )
+
+    comment_count = Column(
+        Integer,
+        default=0
+    )
+
+    last_commented_at = Column(
+        DateTime,
+        nullable=True
+    )
+
+    last_comment_author = Column(
+        String,
+        nullable=True
+    )
+
+    last_comment_msg = Column(
+        Text,
+        nullable=True
+    )
+    comments = relationship(
+        "WorkItemComment",
+        cascade=
+            "all, delete-orphan",
+        back_populates=
+            "work_item"
+    )
+    
+class WorkItemComment(Base):
+
+    __tablename__ = (
+        "work_item_comments"
+    )
+
+    id = Column(
+        Integer,
+        primary_key=True
+    )
+
+    work_item_ref_id = Column(
+        Integer,
+        ForeignKey(
+            "work_items.id"
+        ),
+        nullable=False
+    )
+
+    comment_id = Column(
+        Integer,
+        nullable=False,
+        index=True
+    )
+
+    comment_date = Column(
+        DateTime,
+        nullable=True
+    )
+
+    commented_author = Column(
+        String,
+        nullable=True
+    )
+
+    comment_msg = Column(
+        Text,
+        nullable=True
+    )
+    work_item = relationship(
+        "WorkItem",
+        back_populates=
+            "comments"
+    )

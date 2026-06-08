@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+
+{% block title %}
+Track Work Items
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="/static/css/track_work_item.css" />
+{% endblock %}
+
+{% block content %}
+
+<div class="container">
+
+    <div class="header">
+        <div>
+            <h1>Track Work Items</h1>
+            <p class="subtitle">
+                {{ work_items|length }} work item(s)
+            </p>
+        </div>
+    </div>
+
+    <form method="get" action="/track-work-item" class="filter-bar" id="filterForm">
+
+        <select name="assigned_to">
+            <option value="all">Assigned Person</option>
+
+            <option value="unassigned" {% if selected_person=="unassigned" %} selected {% endif %}>
+                Unassigned
+            </option>
+
+            {% for p in persons %}
+            <option value="{{ p }}" {% if selected_person==p %} selected {% endif %}>
+                {{ p }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <select name="work_item_type">
+            <option value="all">Work Item Type</option>
+
+            {% for t in types %}
+            <option value="{{ t }}" {% if selected_type==t %} selected {% endif %}>
+                {{ t }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <select name="state">
+            <option value="all">State</option>
+
+            {% for s in states %}
+            <option value="{{ s }}" {% if selected_state==s %} selected {% endif %}>
+                {{ s }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <select name="comment_status">
+            <option value="all" {% if selected_comment=="all" %} selected {% endif %}>
+                All
+            </option>
+
+            <option value="recent" {% if selected_comment=="recent" %} selected {% endif %}>
+                Recently Active
+            </option>
+
+            <option value="stale" {% if selected_comment=="stale" %} selected {% endif %}>
+                Stale
+            </option>
+
+            <option value="without" {% if selected_comment=="without" %} selected {% endif %}>
+                Without Comments
+            </option>
+        </select>
+
+        <input type="number" name="days" min="1" value="{{ days }}" placeholder="Days" />
+    </form>
+
+    {% if work_items %}
+
+    <div class="work-list">
+
+        {% for item in work_items %}
+
+        <div class="card">
+
+            <div class="card-top">
+
+                <div class="badges">
+                    <span class="badge type-badge">
+                        {{ item.work_item_type }}
+                    </span>
+
+                    <span class="badge state-badge">
+                        {{ item.state }}
+                    </span>
+
+                    {% if item.comment_count == 0 %}
+                    <span class="badge stale-badge">
+                        No Comments
+                    </span>
+
+                    {% elif item.is_stale %}
+                    <span class="badge stale-badge">
+                        Stale
+                    </span>
+
+                    {% else %}
+                    <span class="badge active-badge">
+                        Active
+                    </span>
+                    {% endif %}
+                </div>
+
+            </div>
+
+            <a href="{{ item.work_item_url }}" target="_blank" class="work-title">
+
+                {{ loop.index }}.
+                {{ item.title }}
+                (#{{ item.work_item_id }})
+            </a>
+
+            <div class="meta-row">
+                <span>
+                    <strong>Assigned:</strong>
+                    {{ item.assigned_to or "Unassigned" }}
+                </span>
+
+                <span>
+                    <strong>Comments:</strong>
+                    {{ item.comment_count }}
+                </span>
+            </div>
+
+            <div class="activity-section">
+                <div class="activity-title">
+                    Last Activity
+                </div>
+
+                <div class="activity-date">
+                    {{ item.pretty_date }}
+                </div>
+
+                <div class="activity-relative">
+                    {{ item.relative_time }}
+                </div>
+            </div>
+
+            {% if item.last_comment_msg %}
+            <div class="comment-box">
+
+                <div class="comment-title">
+                    Last Comment
+                    {% if item.last_comment_author %}
+                    · {{ item.last_comment_author.strip() }}
+                    {% endif %}
+                </div>
+
+                <div class="comment-text collapsed" id="comment-{{ loop.index }}">
+                    {{ item.last_comment_msg.strip()}}
+                </div>
+
+                <button class="expand-btn" onclick="toggleComment(event, {{ loop.index }})">
+                    Show more
+                </button>
+
+            </div>
+            {% endif %}
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+    {% else %}
+
+    <div class="empty-state">
+        <h2>📭 No Work Items Found</h2>
+        <p>No work items match the selected filters.</p>
+    </div>
+
+    {% endif %}
+</div>
+
+<script>
+    document.querySelectorAll(
+        "#filterForm select, #filterForm input"
+    ).forEach(el => {
+        el.addEventListener("change", () => {
+            document
+                .getElementById("filterForm")
+                .submit()
+        })
+    })
+
+    function toggleComment(event, id) {
+        event.preventDefault()
+
+        const comment =
+            document.getElementById(
+                `comment-${id}`
+            )
+
+        const button =
+            event.target
+
+        comment.classList.toggle(
+            "collapsed"
+        )
+
+        if (
+            comment.classList.contains(
+                "collapsed"
+            )
+        ) {
+            button.innerText =
+                "Show more"
+        } else {
+            button.innerText =
+                "Show less"
+        }
+    }
+</script>
+
+{% endblock %}

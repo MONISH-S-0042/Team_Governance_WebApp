@@ -1,18 +1,19 @@
-from datetime import datetime
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Request, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import RedirectResponse
-from sqlalchemy import distinct
+from sqlalchemy import distinct, or_
 from starlette.middleware.sessions import SessionMiddleware
 from app.db.helpers import get_current_team_sprint, get_unique_team_code
 from app.routes.oauth import router as oauth_router
 from app.routes.auth import router as auth_router
-from app.collector.azure_devops import get_sprint_data, get_team_details, get_work_items, normalize_query_url, validate_devops_config
+from app.collector.azure_devops import get_sprint_data, get_team_details, get_work_item_comments, get_work_items, normalize_query_url, validate_devops_config
 from app.services.governance_service import run_governance
 from app.db.database import Base, engine, SessionLocal
-from app.db.models import Sprint, Team, User, Violation
+from app.db.models import Sprint, Team, User, Violation, WorkItem
 from app.services.violation_service import save_user_violations
 from app.utils.encryption import encrypt_secret, decrypt_secret
 
@@ -492,7 +493,116 @@ def governance(
         )
     finally:
         db.close()
-        
+
+@app.get("/track-work-item")
+def track_work_item(
+    request: Request,
+    assigned_to: str = "all",
+    work_item_type: str = "all",
+    state: str = "all",
+    comment_status: str = "all",
+    days: int = 3
+):
+    user_id = request.session.get("user_id")
+    if not user_id:
+        return RedirectResponse(url="/login", status_code=303)
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            return RedirectResponse(url="/login", status_code=303)
+        # timezone setup
+        UTC = ZoneInfo("UTC")
+        IST = ZoneInfo("Asia/Kolkata")
+        now = datetime.now(UTC)
+        threshold = now - timedelta(days=days)
+        # BASE QUERY
+        query = db.query(WorkItem).filter(WorkItem.user_id == user.id)
+        # PERSON FILTER
+        if assigned_to and assigned_to != "all":
+            if assigned_to == "unassigned":
+                query = query.filter(WorkItem.assigned_to.is_(None))
+            else:
+                query = query.filter(WorkItem.assigned_to == assigned_to)
+
+        # TYPE FILTER
+        if work_item_type and work_item_type != "all":
+            query = query.filter(WorkItem.work_item_type == work_item_type)
+
+        # STATE FILTER
+        if state and state != "all":
+            query = query.filter(WorkItem.state == state)
+
+        # COMMENT FILTER
+        if comment_status == "recent":
+            query = query.filter(WorkItem.last_commented_at >= threshold.replace(tzinfo=None))
+        elif comment_status == "stale":
+            query = query.filter(
+                or_(WorkItem.last_commented_at < threshold.replace(tzinfo=None), WorkItem.last_commented_at.is_(None))
+            )
+        elif comment_status == "without":
+            query = query.filter(WorkItem.comment_count == 0)
+
+        # SORT
+        work_items = query.order_by(WorkItem.last_commented_at.desc().nullslast()).all()
+        # UI DATA
+        for item in work_items:
+            item.is_stale = True
+            if item.last_commented_at:
+                # convert UTC -> IST
+                comment_time = item.last_commented_at.replace(tzinfo=UTC)
+                ist_time = comment_time.astimezone(IST)
+                delta = now - comment_time
+                days_diff = delta.days
+                hours = delta.seconds // 3600
+                mins = delta.seconds // 60
+                # Relative time
+                if days_diff > 0:
+                    item.relative_time = f"{days_diff}d {hours}h ago"
+                elif hours > 0:
+                    item.relative_time = f"{hours}h ago"
+                else:
+                    item.relative_time = f"{mins}m ago"
+                # IST display time
+                item.pretty_date = ist_time.strftime("%d %b %Y, %I:%M %p")
+                item.is_stale = delta.days >= days
+            else:
+                item.pretty_date = "No comments"
+                item.relative_time = "-"
+                item.is_stale = True
+
+        # DROPDOWNS
+        persons = sorted([
+            p[0] for p in db.query(WorkItem.assigned_to).filter(WorkItem.user_id == user.id).distinct().all()
+            if p[0]
+        ])
+        types = sorted([
+            t[0] for t in db.query(WorkItem.work_item_type).filter(WorkItem.user_id == user.id).distinct().all()
+            if t[0]
+        ])
+        states = sorted([
+            s[0] for s in db.query(WorkItem.state).filter(WorkItem.user_id == user.id).distinct().all()
+            if s[0]
+        ])
+        return templates.TemplateResponse(
+            request=request,
+            name="track_work_item.html",
+            context={
+                "work_items": work_items,
+                "persons": persons,
+                "types": types,
+                "states": states,
+                "selected_person": assigned_to,
+                "selected_type": work_item_type,
+                "selected_state": state,
+                "selected_comment": comment_status,
+                "days": days
+            }
+        )
+
+    finally:
+        db.close()
+
 @app.post("/logout")
 def logout(request: Request):
     request.session.clear()
@@ -559,4 +669,17 @@ def get_team(request:Request):
         team = user.team.team_name
         token = decrypt_secret(user.token)
         return get_team_details(org, project, team,token)
+    return {"user":"no"}
+
+@app.get('/test-comment')
+def get_comment(request: Request):
+    user_id = request.session.get("user_id")
+    db = SessionLocal()
+    user = db.query(User).filter(User.id == user_id).first()
+    if user and user.team:
+        org = user.team.org
+        project = user.team.project
+        team = user.team.team_name
+        token = decrypt_secret(user.token)
+        return get_work_item_comments(1900159,org, project,token)
     return {"user":"no"}

@@ -1,5 +1,6 @@
 BASE_URL = f"https://dev.azure.com/"
 from app.collector.azure_devops import normalize_iteration_path
+from app.db.database import SessionLocal
 from app.rules.validation_rules import (
     check_sprint_violation,
     check_assignee_violation
@@ -10,6 +11,7 @@ RULES=[
 ]
 def validate_work_items(work_items,current_iteration,sprint_order,org, project):
     violations=[]
+    valid_items=[]
     if (work_items is None or "value" not in work_items or len(work_items["value"]) == 0):
         return []
     for item in work_items["value"]:
@@ -24,12 +26,17 @@ def validate_work_items(work_items,current_iteration,sprint_order,org, project):
         if assigned is not None:
             assigned_to["person"]=assigned.get("displayName")
             assigned_to["email"]=assigned.get("uniqueName")
+        isBacklog = False
         for rule in RULES:
             rule_result = rule(iteration_path,current_iteration,assigned, sprint_order)
             if rule_result is None:
                 continue
+            if rule_result.get("message","") == "backlog":
+                isBacklog =True
+                continue
             item_violations.append(rule_result)
-        if len(item_violations)==0:
+        if len(item_violations)==0 and not isBacklog:
+            valid_items.append(item)
             continue
         violations.append(
                 {
@@ -49,4 +56,4 @@ def validate_work_items(work_items,current_iteration,sprint_order,org, project):
                     )
                 }
             )
-    return violations
+    return {"violations":violations, "valid_items" :valid_items}

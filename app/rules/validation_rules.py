@@ -17,7 +17,7 @@ def check_sprint_violation(iteration_path, current_iteration, assigned, sprint_o
 
     # No PI - ignore
     if item_pi is None:
-        return None
+        return {"message":"backlog"}
 
     # Future PI - ignore
     if current_pi is not None and item_pi > current_pi:

@@ -5,6 +5,7 @@ from urllib.parse import quote
 from datetime import datetime, timezone
 
 from app.db.models import Sprint
+from app.utils.text_cleaner import clean_comment_text
 
 BASE_URL = f"https://dev.azure.com"
 
@@ -137,10 +138,13 @@ def find_sprint_parent(iterations, sprint_parent):
         return None
     return recurse(iterations)
 
-def extract_sprint_children(sprint_parent_node):
+def extract_sprint_children(sprint_parent_node, parent_name=None):
     sprints = []
+    current_parent = parent_name or sprint_parent_node["name"]
     children = sprint_parent_node.get("children", [])
-    if len(children) <= 0:
+
+    # LEAF NODE
+    if not children:
         attributes = sprint_parent_node.get("attributes", {})
         start_date = attributes.get("startDate")
         finish_date = attributes.get("finishDate")
@@ -149,27 +153,16 @@ def extract_sprint_children(sprint_parent_node):
             return []
 
         return [{
-            "parent": sprint_parent_node["name"],
+            "parent": current_parent,
             "name": sprint_parent_node["name"],
             "path": sprint_parent_node["path"],
             "start_date": datetime.fromisoformat(start_date.replace("Z", "+00:00")),
             "end_date": datetime.fromisoformat(finish_date.replace("Z", "+00:00"))
         }]
+
+    # RECURSE
     for child in children:
-        attributes = child.get("attributes", {})
-        start_date = attributes.get("startDate")
-        finish_date = attributes.get("finishDate")
-
-        if not start_date or not finish_date:
-            continue
-
-        sprints.append({
-            "parent": sprint_parent_node["name"],
-            "name": child["name"],
-            "path": child["path"],
-            "start_date": datetime.fromisoformat(start_date.replace("Z", "+00:00")),
-            "end_date": datetime.fromisoformat(finish_date.replace("Z", "+00:00"))
-        })
+        sprints.extend(extract_sprint_children(child, current_parent))
 
     return sprints
 
@@ -187,3 +180,20 @@ def get_sprint_order(db, team_id):
     for index, sprint in enumerate(sprints):
         order[normalize_iteration_path(sprint.sprint_path)] = index
     return order
+
+def get_work_item_comments(work_item_id, org, project, token):
+    url = f"{BASE_URL}/{org}/{project}/_apis/wit/workItems/{work_item_id}/comments?api-version=7.1-preview.4"
+    response = requests.get(url, headers=get_auth_headers(token))
+    response.raise_for_status()
+    return response.json()
+
+def extract_comments(comments_response):
+    comments = []
+    for c in comments_response.get("comments",[]):
+        comments.append({
+            "id":c.get("id"),
+            "author":c.get("createdBy",{}).get("displayName"),
+            "text":clean_comment_text(c.get("text")),
+            "date": datetime.fromisoformat(c.get("createdDate").replace("Z", "+00:00")) if c.get("createdDate") else None
+        })
+    return comments

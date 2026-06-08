@@ -5,104 +5,184 @@ Governance
 {% endblock %}
 
 {% block extra_css %}
-<link
-    rel="stylesheet"
-    href="/static/css/violations.css"
-/>
+<link rel="stylesheet" href="/static/css/violations.css" />
 {% endblock %}
 
 {% block content %}
-    <div class="container">
-        <div class="header">
-            <div>
-                <h1>Violated Work Items</h1>
-                <p class="subtitle" style="font-style: italic;text-decoration:underline ">
-                    Current Sprint:
-                    <strong >
-                        {{ violations[0].expected_sprint if violations else "N/A" }}
-                    </strong>
-                </p>
-                <p class="subtitle">{{ violations|length }} work item(s) with governance violations</p>
-            </div>
-            <div class="top-actions">
-                <form method="post" action="/validate">
-                    <button class="btn primary-btn" type="submit">Revalidate</button>
-                </form>
-            </div>
+
+<div class="container">
+
+    <div class="header">
+
+        <div>
+            <h1>Violated Work Items</h1>
+
+            <p class="subtitle sprint-text" style="text-decoration: underline;">
+                <strong>Current Sprint:</strong>
+                <strong class="sprint-red">
+                    {{ violations[0].expected_sprint if violations else "N/A" }}
+                </strong>
+            </p>
+
+            <p class="subtitle">
+                {{ violations|length }}
+                work item(s) with governance violations
+            </p>
         </div>
-        <div class="filter-bar">
-            <form method="get" action="/violations" class="filter-form">
-                <!-- TYPE -->
-                <select name="type" onchange="this.form.submit()">
-                    <option value="all" {% if selected_type == "all" %}selected{% endif %}>All Violations</option>
-                    <option value="past_sprint" {% if selected_type == "past_sprint" %}selected{% endif %}>Past Sprint</option>
-                    <option value="unassigned_sprint" {% if selected_type == "unassigned_sprint" %}selected{% endif %}>Unassigned Sprint</option>
-                    <option value="unassigned_person" {% if selected_type == "unassigned_person" %}selected{% endif %}>Unassigned Person</option>
-                </select>
 
-                <!-- PERSON -->
-                {% if selected_type != "unassigned_person" %}
-                <select name="person" onchange="this.form.submit()">
-                    <option value="">All Persons</option>
-                    {% for p in persons %}
-                    <option value="{{ p }}" {% if p == selected_person %}selected{% endif %}>{{ p }}</option>
-                    {% endfor %}
-                </select>
-                {% endif %}
-
-                <!-- WORK ITEM TYPE -->
-                <select name="work_item_type" onchange="this.form.submit()">
-                    <option value="">All Work Types</option>
-                    {% for t in work_item_types %}
-                    <option value="{{ t }}" {% if t == selected_work_item_type %}selected{% endif %}>{{ t }}</option>
-                    {% endfor %}
-                </select>
-
-                <!-- STATE -->
-                <select name="state" onchange="this.form.submit()">
-                    <option value="">All States</option>
-                    {% for s in states %}
-                    <option value="{{ s }}" {% if s == selected_state %}selected{% endif %}>{{ s }}</option>
-                    {% endfor %}
-                </select>
+        <div class="top-actions">
+            <form method="post" action="/validate">
+                <button class="btn primary-btn" type="submit">
+                    Revalidate
+                </button>
             </form>
         </div>
-        {% if violations %}
-        {% for item in violations %}
-        <div class="card">
-            <div class="card-top">
-                <div>
-                    <a href="{{ item.work_item_url }}" target="_blank" style="text-decoration: none; color: inherit;">
-                        <div class="work-title-row">
-                            <div class="work-title">{{ loop.index }}. {{ item.title }} (#{{ item.id }})</div>
-                            <span class="work-type-badge">{{ item.work_item_type }}</span>
-                        </div>
-                    </a>
-                    <div class="meta">Assigned to: {{ item.assigned_to or "Unassigned" }}</div>
-                    <div class="meta">State: <span style="font-weight: 600; color: #0f172a;">{{ item.state }}</span>
-                    </div>
-                    <div class="meta">
-                        Current Iteration:<span style="color: red;">{{ item.current_sprint }}</span>
-                    </div>
-                </div>
-            </div>
-            <div class="section-title">Violations</div>
-            <ul style="padding-left: 20px; line-height: 1.8; color: #334155;">
-                {% for v in item.violations %}
-                <li>{{ v }}</li>
-                {% endfor %}
-            </ul>
-        </div>
-        {% endfor %}
-        {% else %}
-        <div class="empty-state">
-            <h2>✅ No Violations Found</h2>
-            <p>All checked work items passed governance validation.</p>
-        </div>
-        {% endif %}
-    </div>
-</body>
 
-</html>
+    </div>
+
+    <!-- FILTER BAR -->
+
+    <div class="filter-bar">
+
+        <form method="get" action="/violations" class="filter-form">
+
+            <select name="type" onchange="this.form.submit()">
+                <option value="all" {% if selected_type=="all" %} selected {% endif %}>
+                    All Violations
+                </option>
+
+                <option value="past_sprint" {% if selected_type=="past_sprint" %} selected {% endif %}>
+                    Past Sprint
+                </option>
+
+                <option value="unassigned_sprint" {% if selected_type=="unassigned_sprint" %} selected {% endif %}>
+                    Unassigned Sprint
+                </option>
+
+                <option value="unassigned_person" {% if selected_type=="unassigned_person" %} selected {% endif %}>
+                    Unassigned Person
+                </option>
+            </select>
+
+            {% if selected_type != "unassigned_person" %}
+            <select name="person" onchange="this.form.submit()">
+                <option value="">
+                    All Persons
+                </option>
+
+                {% for p in persons %}
+                <option value="{{ p }}" {% if p==selected_person %} selected {% endif %}>
+                    {{ p }}
+                </option>
+                {% endfor %}
+            </select>
+            {% endif %}
+
+            <select name="work_item_type" onchange="this.form.submit()">
+                <option value="">
+                    All Work Types
+                </option>
+
+                {% for t in work_item_types %}
+                <option value="{{ t }}" {% if t==selected_work_item_type %} selected {% endif %}>
+                    {{ t }}
+                </option>
+                {% endfor %}
+            </select>
+
+            <select name="state" onchange="this.form.submit()">
+                <option value="">
+                    All States
+                </option>
+
+                {% for s in states %}
+                <option value="{{ s }}" {% if s==selected_state %} selected {% endif %}>
+                    {{ s }}
+                </option>
+                {% endfor %}
+            </select>
+
+        </form>
+    </div>
+
+    {% if violations %}
+
+    <div class="work-list">
+
+        {% for item in violations %}
+
+        <div class="card">
+
+            <div class="card-top">
+
+                <div class="badges">
+
+                    <span class="badge type-badge">
+                        {{ item.work_item_type }}
+                    </span>
+
+                    <span class="badge state-badge">
+                        {{ item.state }}
+                    </span>
+
+                </div>
+
+            </div>
+
+            <a href="{{ item.work_item_url }}" target="_blank" class="work-title">
+
+                {{ loop.index }}.
+                {{ item.title }}
+                (#{{ item.id }})
+            </a>
+
+            <div class="meta-row">
+
+                <span>
+                    <strong>Assigned:</strong>
+                    {{ item.assigned_to or "Unassigned" }}
+                </span>
+
+                <span>
+                    <strong >Iteration Path:</strong>
+                    <span class="sprint-red" style="font-weight: bold;"> {{ item.current_sprint }} </span>
+                </span>
+
+            </div>
+
+            <div class="violation-box">
+
+                <div class="violation-title">
+                    Violations
+                </div>
+
+                <ul class="violation-list">
+                    {% for v in item.violations %}
+                    <li>
+                        {{ v }}
+                    </li>
+                    {% endfor %}
+                </ul>
+
+            </div>
+
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+    {% else %}
+
+    <div class="empty-state">
+        <h2>✅ No Violations Found</h2>
+        <p>
+            All checked work items passed governance validation.
+        </p>
+    </div>
+
+    {% endif %}
+
+</div>
 
 {% endblock %}
