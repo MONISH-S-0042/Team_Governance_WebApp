@@ -113,11 +113,12 @@ def configure_team(
                 Team.org == org,
                 Team.project == project,
                 Team.team_name == team,
-                Team.query_id == normalized_query_id
             ).first()
 
             # Reuse existing team
             if existing_team:
+                if user.team_id == existing_team.id:
+                    existing_team.query_id = normalized_query_id
                 user.team = existing_team
             # Create new shared team
             else:
