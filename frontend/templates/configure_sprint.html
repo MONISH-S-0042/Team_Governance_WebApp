@@ -1,57 +1,66 @@
 {% extends 'base.html' %}
 
 {% block title %}
-  Configure Sprint
+Configure Sprint
 {% endblock %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="/static/css/configure_sprint.css" />
+<link rel="stylesheet" href="/static/css/configure_sprint.css"/>
 {% endblock %}
 
 {% block content %}
-  <div class="sprint-container">
-    <div class="sprint-card">
-      <h1>Configure Sprint</h1>
 
-      <p class="subtitle">Enter the current sprint parent (for example: PI14) to fetch and cache sprint details.</p>
+<div class="sprint-container">
+    <h1>Configure Sprint</h1>
+    <p class="subtitle">Choose how sprint data should be fetched and cached.</p>
 
-      {% if error %}
-        <div class="error">{{ error }}</div>
-      {% endif %}
+    {% if error %}
+    <div class="error">{{ error }}</div>
+    {% endif %}
 
-      <form method="post" action="/configure-sprint" id="sprintForm">
-        <div class="field">
-          <label>Current Sprint Parent</label>
-
-          <input type="text" name="sprint_parent" id="sprint_parent" placeholder="e.g. PI14" required value="{{ current_parent }}" />
-
-          <small>Example: PI14, Release 4, Program Increment 12</small>
+    <div class="sprint-grid">
+        <!-- LEFT -->
+        <div class="sprint-card">
+            <h2>Manual Parent Fetch</h2>
+            <p class="card-subtitle">Fetch sprint children under a specific parent.</p>
+            <form method="post" action="/configure-sprint" class="sprintForm">
+                <input type="hidden" name="fetch_type" value="manual"/>
+                <div class="field">
+                    <label>Current Sprint Parent</label>
+                    <input type="text" name="sprint_parent" placeholder="e.g. 2026.PI2" required value="{{ current_parent }}"/>
+                    <small>Example: 2026.PI2</small>
+                </div>
+                <button type="submit" class="primary-btn" style="margin-top: 14px;">Fetch Parent Sprint</button>
+            </form>
         </div>
 
-        <div class="info-box">
-          <div class="info-title">What happens?</div>
-
-          <ul>
-            <li>Existing sprint data for your team will be replaced.</li>
-
-            <li>Child sprints under this parent will be fetched from Azure DevOps.</li>
-
-            <li>Current sprint will be detected based on today’s date.</li>
-          </ul>
+        <!-- RIGHT -->
+        <div class="sprint-card">
+            <h2>Auto Fetch PI Sprints</h2>
+            <p class="card-subtitle">Automatically scan all PI sprints in Azure DevOps.</p>
+            <div class="info-box">
+                <ul>
+                    <li>Finds all PI sprint nodes</li>
+                    <li>Ignores parent/cadence folders</li>
+                    <li>Detects current sprint automatically</li>
+                </ul>
+            </div>
+            <form method="post" action="/configure-sprint" class="sprintForm">
+                <input type="hidden" name="fetch_type" value="auto"/>
+                <button type="submit" class="secondary-btn">Auto Fetch Sprint</button>
+            </form>
         </div>
-
-        <button type="submit" id="submitBtn">Fetch Sprint Data</button>
-      </form>
     </div>
-  </div>
+</div>
 
-  <script>
-    document.getElementById('sprintForm').addEventListener('submit', function () {
-      const btn = document.getElementById('submitBtn')
-    
-      btn.disabled = true
-    
-      btn.innerText = 'Fetching Sprints...'
-    })
-  </script>
+<script>
+document.querySelectorAll('.sprintForm').forEach(form => {
+    form.addEventListener('submit', function () {
+        const btn = this.querySelector('button');
+        btn.disabled = true;
+        btn.innerText = 'Fetching...';
+    });
+});
+</script>
+
 {% endblock %}

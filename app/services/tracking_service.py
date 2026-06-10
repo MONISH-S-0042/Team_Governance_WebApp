@@ -28,7 +28,8 @@ def store_valid_items(db, user, work_items, org, project, token):
             title=fields.get("System.Title"),
             assigned_to=assigned_to,
             state=fields.get("System.State"),
-            work_item_url=f"{BASE_URL}/{org}/{project}/_workitems/edit/{item['id']}"
+            work_item_url=f"{BASE_URL}/{org}/{project}/_workitems/edit/{item['id']}",
+            iteration_path=fields.get("System.IterationPath")
         )
         db.add(work_item)
         db.flush()

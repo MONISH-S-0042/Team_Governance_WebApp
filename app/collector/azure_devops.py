@@ -64,19 +64,35 @@ def normalize_query_url(query_url):
 
 def get_work_items(query_url, org, project, token):
     query_id = normalize_query_url(query_url)
-    url = f"{BASE_URL}/{org}/{project}/_apis/wit/wiql/{query_id}?api-version={API_VERSION}"    
+    url = f"{BASE_URL}/{org}/{project}/_apis/wit/wiql/{query_id}?api-version={API_VERSION}"
     response = requests.get(url, headers=get_auth_headers(token))
+
     if not response.ok:
         raise Exception(f"Query failed [{response.status_code}]: {response.text}")
-    
+
     data = response.json()
-    ids=[]
-    if (data is None or "workItems" not in data or len(data["workItems"])==0):
+
+    if data is None or "workItems" not in data or len(data["workItems"]) == 0:
         return []
-    for item in data['workItems']:
-        ids.append(str(item['id']))
-    ids_string=",".join(ids)
-    return get_work_item_details(ids_string, org, token)
+
+    ids = []
+    for item in data["workItems"]:
+        ids.append(str(item["id"]))
+
+    print(f"Total Work Items: {len(ids)}")
+
+    BATCH_SIZE = 200
+    merged_response = {"count": 0, "value": []}
+
+    for i in range(0, len(ids), BATCH_SIZE):
+        batch_ids = ",".join(ids[i:i + BATCH_SIZE])
+        print(f"Fetching batch {(i // BATCH_SIZE) + 1}")
+        batch_result = get_work_item_details(batch_ids, org, token)
+        if batch_result and "value" in batch_result:
+            merged_response["value"].extend(batch_result["value"])
+
+    merged_response["count"] = len(merged_response["value"])
+    return merged_response
 
 def get_work_item_details(ids, org, token):
     url = (
@@ -102,13 +118,6 @@ def normalize_iteration_path(path):
     parts = [part for part in parts if part.lower() != "iteration"]
     return "\\".join(parts)
 
-def get_sprint_order(sprint_tree):
-    order = {}
-    for index,child in enumerate(
-        sprint_tree.get("children",[])
-    ):
-        order[normalize_iteration_path(child["path"])]=index
-    return order
 
 def get_all_iterations(org, project, token):
     url = (
@@ -173,6 +182,40 @@ def get_sprint_data(org, project, sprint_parent, token):
     if not parent_node:
         raise Exception(f"Sprint parent '{sprint_parent}' not found")
     return extract_sprint_children(parent_node)
+
+
+def get_auto_sprint_data(org, project, token):
+    iterations = get_all_iterations(org, project, token)
+    return extract_all_pi_sprints(iterations)
+
+def extract_all_pi_sprints(node):
+    sprints = []
+    children = node.get("children", [])
+
+    # only leaf nodes
+    if not children:
+        name = node.get("name", "")
+        is_pi_sprint = re.match(r"\d{4}\.PI\d+\.\d+$", name, re.IGNORECASE)
+
+        if is_pi_sprint:
+            attributes = node.get("attributes", {})
+            start_date = attributes.get("startDate")
+            finish_date = attributes.get("finishDate")
+
+            if start_date and finish_date:
+                parent = name.rsplit(".", 1)[0]
+                sprints.append({
+                    "parent": parent,
+                    "name": name,
+                    "path": node.get("path"),
+                    "start_date": datetime.fromisoformat(start_date.replace("Z", "+00:00")),
+                    "end_date": datetime.fromisoformat(finish_date.replace("Z", "+00:00"))
+                })
+
+    for child in children:
+        sprints.extend(extract_all_pi_sprints(child))
+
+    return sprints
 
 def get_sprint_order(db, team_id):
     sprints = db.query(Sprint).filter(Sprint.team_id == team_id).order_by(Sprint.start_date.asc()).all()

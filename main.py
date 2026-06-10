@@ -10,7 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.db.helpers import get_current_team_sprint, get_unique_team_code
 from app.routes.oauth import router as oauth_router
 from app.routes.auth import router as auth_router
-from app.collector.azure_devops import get_sprint_data, get_team_details, get_work_item_comments, get_work_items, normalize_query_url, validate_devops_config
+from app.collector.azure_devops import get_all_iterations, get_auto_sprint_data, get_sprint_data, get_team_details, get_work_item_comments, get_work_item_details, get_work_items, normalize_iteration_path, normalize_query_url, validate_devops_config
 from app.services.governance_service import run_governance
 from app.db.database import Base, engine, SessionLocal
 from app.db.models import Sprint, Team, User, Violation, WorkItem
@@ -268,7 +268,16 @@ def configure_sprint_page(request: Request):
         existing_parent = ""
         sprint = db.query(Sprint).filter(Sprint.team_id == user.team_id).first()
         if sprint:
-            existing_parent = sprint.sprint_parent
+            try:
+                sprint = get_current_team_sprint(
+                    db,
+                    user.team_id
+                )
+                if sprint:
+                    existing_parent = sprint.sprint_parent
+
+            except Exception as e:
+                error = str(e)
 
         return templates.TemplateResponse(
             request=request,
@@ -279,7 +288,7 @@ def configure_sprint_page(request: Request):
         db.close()     
         
 @app.post("/configure-sprint")
-def configure_sprint(request: Request, sprint_parent: str = Form(...)):
+def configure_sprint(request: Request, fetch_type: str = Form(...), sprint_parent: str = Form(None)):
     user_id = request.session.get("user_id")
     if not user_id:
         return RedirectResponse("/login", status_code=303)
@@ -289,9 +298,11 @@ def configure_sprint(request: Request, sprint_parent: str = Form(...)):
         user = db.query(User).filter(User.id == user_id).first()
         if not user:
             return RedirectResponse("/login", status_code=303)
+
         team = user.team
         if not team:
             return RedirectResponse("/configure?error=Configure team first", status_code=303)
+
         token = None
         try:
             if user.token:
@@ -302,22 +313,33 @@ def configure_sprint(request: Request, sprint_parent: str = Form(...)):
         if not token:
             return RedirectResponse("/configure-sprint?error=Authentication required", status_code=303)
 
-        # fetch sprint data
-        sprint_data = get_sprint_data(
-            org=team.org,
-            project=team.project,
-            sprint_parent=sprint_parent,
-            token=token
-        )
+        # MANUAL FETCH
+        if fetch_type == "manual":
+            sprint_data = get_sprint_data(
+                org=team.org,
+                project=team.project,
+                sprint_parent=sprint_parent,
+                token=token
+            )
+        # AUTO FETCH
+        else:
+            sprint_data = get_auto_sprint_data(
+                org=team.org,
+                project=team.project,
+                token=token
+            )
+
         if not sprint_data:
             return RedirectResponse("/configure-sprint?error=No sprints found", status_code=303)
-        # delete old
+
+        # DELETE OLD
         db.query(Sprint).filter(Sprint.team_id == team.id).delete()
+
         today = datetime.utcnow()
         has_current = False
 
         for sprint in sprint_data:
-            is_active = (sprint["start_date"].date() <= today.date() <= sprint["end_date"].date())
+            is_active = sprint["start_date"].date() <= today.date() <= sprint["end_date"].date()
             if is_active:
                 has_current = True
             db.add(
@@ -331,18 +353,15 @@ def configure_sprint(request: Request, sprint_parent: str = Form(...)):
                     is_active=is_active
                 )
             )
+
         db.commit()
-        # no active sprint
+
         if not has_current:
-            db.query(Sprint).filter(Sprint.team_id == team.id).delete()
-            db.commit()
-            return RedirectResponse(
-                "/configure-sprint?error=No current sprint found for this parent",
-                status_code=303
-            )
+            return RedirectResponse("/configure-sprint?error=No current sprint found", status_code=303)
+
         return RedirectResponse("/dashboard", status_code=303)
     finally:
-        db.close() 
+        db.close()
         
         
 @app.post("/validate")
@@ -639,7 +658,16 @@ def get_items(request: Request):
         team = user.team.team_name
         query_url= user.team.query_id
         token = decrypt_secret(user.token)
-        return get_work_items(query_url,org,project, token)
+        count = 0
+        work_items =  get_work_items(query_url,org,project, token)["value"]
+        return work_items
+        for item in work_items:
+            fields = item.get("fields")
+            if fields:
+                ip = fields.get("System.IterationPath")
+                if normalize_iteration_path(ip)==normalize_iteration_path("BPA\\2026.PI2\\2026.PI2.1"):
+                    count+=1
+        return {"count":count}
         # return get_work_item_details("1736975",org, token)
     return {"user":"no"}
 
@@ -653,7 +681,7 @@ def sprint(request: Request):
         project = user.team.project
         team = user.team.team_name
         token = decrypt_secret(user.token)
-        return get_sprint_data(org,project,"2026.PI2.1",token)\
+        return get_all_iterations(org,project,token)\
         # return current_sprint
 
     return {"user":"no"}
@@ -682,4 +710,17 @@ def get_comment(request: Request):
         team = user.team.team_name
         token = decrypt_secret(user.token)
         return get_work_item_comments(1900159,org, project,token)
+    return {"user":"no"}
+
+@app.get("/get-details")
+def get(request:Request):
+    user_id = request.session.get("user_id")
+    db = SessionLocal()
+    user = db.query(User).filter(User.id == user_id).first()
+    if user and user.team:
+        org = user.team.org
+        project = user.team.project
+        team = user.team.team_name
+        token = decrypt_secret(user.token)
+        return get_work_item_details(1465668,org,token)
     return {"user":"no"}

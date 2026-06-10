@@ -258,6 +258,10 @@ class WorkItem(Base):
         back_populates=
             "work_item"
     )
+    iteration_path = Column(
+        String,
+        nullable=True
+    )
     
 class WorkItemComment(Base):
 

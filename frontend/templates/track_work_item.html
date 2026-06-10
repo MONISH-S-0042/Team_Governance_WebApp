@@ -124,6 +124,7 @@ Track Work Items
             </a>
 
             <div class="meta-row">
+
                 <span>
                     <strong>Assigned:</strong>
                     {{ item.assigned_to or "Unassigned" }}
@@ -133,6 +134,12 @@ Track Work Items
                     <strong>Comments:</strong>
                     {{ item.comment_count }}
                 </span>
+
+                <span class="iteration-path">
+                    <strong>Iteration:</strong>
+                    {{ item.iteration_path }}
+                </span>
+
             </div>
 
             <div class="activity-section">
