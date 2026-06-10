@@ -63,7 +63,24 @@ Governance
                     Unassigned Person
                 </option>
             </select>
-
+            {% if selected_type == "past_sprint" %}
+            <div class="dropdown-wrapper">
+                <button type="button" class="dropdown-btn" onclick="toggleSprintDropdown()">
+                    Past Sprints
+                    {% if selected_past %}({{ selected_past|length }}){% endif %}
+                    <span id="dropdownArrow" class="dropdown-arrow"></span>
+                </button>
+                <div class="dropdown-panel" id="sprintDropdown">
+                    {% for sprint in past_sprints %}
+                    <label class="checkbox-item">
+                        <input type="checkbox" name="past_iterations" value="{{ sprint }}"
+                            onchange="this.form.submit()" {% if sprint in selected_past %}checked{% endif %}>
+                        <span title="{{ sprint }}">{{ sprint }}</span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
             {% if selected_type != "unassigned_person" %}
             <select name="person" onchange="this.form.submit()">
                 <option value="">
@@ -184,5 +201,21 @@ Governance
     {% endif %}
 
 </div>
+<script>
+function toggleSprintDropdown() {
+    const dropdown = document.getElementById("sprintDropdown");
+    const arrow = document.getElementById("dropdownArrow");
+    dropdown.classList.toggle("show");
+    arrow.classList.toggle("open");
+}
 
+document.addEventListener("click", function(event) {
+    const wrapper = document.querySelector(".dropdown-wrapper");
+    if (wrapper && !wrapper.contains(event.target)) {
+        document.getElementById("sprintDropdown")?.classList.remove("show");
+        const arrow = document.getElementById("dropdownArrow");
+        if (arrow) arrow.classList.remove("open");
+    }
+});
+</script>
 {% endblock %}

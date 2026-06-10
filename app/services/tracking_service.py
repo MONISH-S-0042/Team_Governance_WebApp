@@ -1,15 +1,9 @@
 from datetime import datetime
 
 from app.collector.azure_devops import BASE_URL, extract_comments, get_work_item_comments
-from app.db.models import WorkItem, WorkItemComment
+from app.db.models import WorkItem
 
 def store_valid_items(db, user, work_items, org, project, token):
-    # clear old tracking
-    existing_items = db.query(WorkItem.id).filter(WorkItem.user_id == user.id).all()
-    work_item_ids = [item[0] for item in existing_items]
-
-    if work_item_ids:
-        db.query(WorkItemComment).filter(WorkItemComment.work_item_ref_id.in_(work_item_ids)).delete(synchronize_session=False)
 
     db.query(WorkItem).filter(WorkItem.user_id == user.id).delete(synchronize_session=False)
     db.commit()
@@ -44,14 +38,6 @@ def store_valid_items(db, user, work_items, org, project, token):
 
         latest_comment = None
         for comment in comments:
-            comment_row = WorkItemComment(
-                work_item_ref_id=work_item.id,
-                comment_id=comment.get("id"),
-                comment_date=comment.get("date"),
-                commented_author=comment.get("author"),
-                comment_msg=comment.get("text")
-            )
-            db.add(comment_row)
             if latest_comment is None or comment.get("date") > latest_comment.get("date"):
                 latest_comment = comment
 

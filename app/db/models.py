@@ -251,59 +251,7 @@ class WorkItem(Base):
         Text,
         nullable=True
     )
-    comments = relationship(
-        "WorkItemComment",
-        cascade=
-            "all, delete-orphan",
-        back_populates=
-            "work_item"
-    )
     iteration_path = Column(
         String,
         nullable=True
-    )
-    
-class WorkItemComment(Base):
-
-    __tablename__ = (
-        "work_item_comments"
-    )
-
-    id = Column(
-        Integer,
-        primary_key=True
-    )
-
-    work_item_ref_id = Column(
-        Integer,
-        ForeignKey(
-            "work_items.id"
-        ),
-        nullable=False
-    )
-
-    comment_id = Column(
-        Integer,
-        nullable=False,
-        index=True
-    )
-
-    comment_date = Column(
-        DateTime,
-        nullable=True
-    )
-
-    commented_author = Column(
-        String,
-        nullable=True
-    )
-
-    comment_msg = Column(
-        Text,
-        nullable=True
-    )
-    work_item = relationship(
-        "WorkItem",
-        back_populates=
-            "comments"
     )

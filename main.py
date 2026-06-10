@@ -1,7 +1,9 @@
 from datetime import datetime, timedelta
+import os
+import sys
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, Request, Form
+from fastapi import FastAPI, Query, Request, Form
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import RedirectResponse
@@ -16,17 +18,19 @@ from app.db.database import Base, engine, SessionLocal
 from app.db.models import Sprint, Team, User, Violation, WorkItem
 from app.services.violation_service import save_user_violations
 from app.utils.encryption import encrypt_secret, decrypt_secret
+from app.utils.resource import resource_path
 
 app = FastAPI()
 
 Base.metadata.create_all(bind=engine)
 
+
 app.add_middleware(SessionMiddleware, secret_key="super_secret_key")
 app.include_router(auth_router)
 app.include_router(oauth_router)
-app.mount("/static", StaticFiles(directory="frontend/static"), name="static")
+app.mount("/static", StaticFiles(directory=resource_path("frontend/static")), name="static")
 
-templates = Jinja2Templates(directory="frontend/templates")
+templates = Jinja2Templates(directory=resource_path("frontend/templates"))
 
 
 @app.get("/")
@@ -424,26 +428,31 @@ def governance(
     type: str = "all",
     person: str = None,
     work_item_type: str = None,
-    state: str = None
+    state: str = None,
+    past_iterations: list[str] = Query(default=[])
 ):
     user_id = request.session.get("user_id")
+
     if not user_id:
         return RedirectResponse("/login", status_code=303)
 
     db = SessionLocal()
+
     try:
         user = db.query(User).filter(User.id == user_id).first()
+
         if not user:
             return RedirectResponse("/login", status_code=303)
-            
+
         query = db.query(Violation).filter(Violation.user_id == user.id)
 
-        # FILTER TYPE
+        # TYPE FILTER
         mapping = {
             "past_sprint": "PAST_SPRINT",
             "unassigned_sprint": "UNASSIGNED_TO_SPRINT",
             "unassigned_person": "UNASSIGNED_TO_PERSON"
         }
+
         if type != "all":
             violation_type = mapping.get(type)
             if violation_type:
@@ -460,10 +469,16 @@ def governance(
         # STATE FILTER
         if state:
             query = query.filter(Violation.state == state)
+
+        # PAST ITERATION FILTER
+        if type == "past_sprint" and past_iterations:
+            query = query.filter(Violation.current_sprint.in_(past_iterations))
+
         db_rows = query.order_by(Violation.id.desc()).all()
 
-        # GROUP BY WORK ITEM
+        # GROUP
         grouped = {}
+
         for row in db_rows:
             if row.work_item_id not in grouped:
                 grouped[row.work_item_id] = {
@@ -477,24 +492,43 @@ def governance(
                     "expected_sprint": row.expected_sprint,
                     "violations": []
                 }
+
             grouped[row.work_item_id]["violations"].append(row.violation_text)
 
         violations = list(grouped.values())
 
-        persons = [p[0] for p in db.query(Violation.assigned_to).filter(
-            Violation.user_id == user.id,
-            Violation.assigned_to != None
-        ).distinct().all()]
+        # FILTER DROPDOWNS
+        persons = [
+            p[0] for p in db.query(Violation.assigned_to)
+            .filter(Violation.user_id == user.id, Violation.assigned_to != None)
+            .distinct().all()
+        ]
 
-        work_item_types = [w[0] for w in db.query(Violation.work_item_type).filter(
-            Violation.user_id == user.id,
-            Violation.work_item_type != None
-        ).distinct().all()]
+        work_item_types = [
+            w[0] for w in db.query(Violation.work_item_type)
+            .filter(Violation.user_id == user.id, Violation.work_item_type != None)
+            .distinct().all()
+        ]
 
-        states = [s[0] for s in db.query(Violation.state).filter(
-            Violation.user_id == user.id,
-            Violation.state != None
-        ).distinct().all()]
+        states = [
+            s[0] for s in db.query(Violation.state)
+            .filter(Violation.user_id == user.id, Violation.state != None)
+            .distinct().all()
+        ]
+
+        # AVAILABLE PAST SPRINTS
+        past_sprints = []
+
+        if type == "past_sprint":
+            past_sprints = sorted([
+                s[0] for s in db.query(Violation.current_sprint)
+                .filter(
+                    Violation.user_id == user.id,
+                    Violation.violation_text == "PAST_SPRINT",
+                    Violation.current_sprint != None
+                )
+                .distinct().all()
+            ], reverse=True)
 
         return templates.TemplateResponse(
             request=request,
@@ -504,12 +538,15 @@ def governance(
                 "persons": persons,
                 "work_item_types": work_item_types,
                 "states": states,
+                "past_sprints": past_sprints,
+                "selected_past": past_iterations,
                 "selected_type": type,
                 "selected_person": person,
                 "selected_work_item_type": work_item_type,
-                "selected_state": state,
+                "selected_state": state
             }
         )
+
     finally:
         db.close()
 

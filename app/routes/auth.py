@@ -4,9 +4,10 @@ from fastapi.templating import Jinja2Templates
 from app.db.database import SessionLocal
 from app.db.models import User
 from app.utils.password import hash_password, verify_password
+from app.utils.resource import resource_path
 
 router = APIRouter()
-templates = Jinja2Templates(directory="frontend/templates")
+templates = Jinja2Templates(directory=resource_path("frontend/templates"))
 
 
 @router.get("/login")
