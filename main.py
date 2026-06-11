@@ -12,7 +12,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.db.helpers import get_current_team_sprint, get_unique_team_code
 from app.routes.oauth import router as oauth_router
 from app.routes.auth import router as auth_router
-from app.collector.azure_devops import get_all_iterations, get_auto_sprint_data, get_sprint_data, get_team_details, get_work_item_comments, get_work_item_details, get_work_items, normalize_iteration_path, normalize_query_url, validate_devops_config
+from app.collector.azure_devops import get_all_iterations, get_auto_sprint_data, get_sprint_data, get_team_details, get_work_item_comments, get_work_item_details, get_work_items, is_token_valid, normalize_iteration_path, normalize_query_url, validate_devops_config
 from app.services.governance_service import run_governance
 from app.db.database import Base, engine, SessionLocal
 from app.db.models import Sprint, Team, User, Violation, WorkItem
@@ -36,9 +36,39 @@ templates = Jinja2Templates(directory=resource_path("frontend/templates"))
 @app.get("/")
 def home(request: Request):
     user_id = request.session.get("user_id")
-    if user_id:
+    if not user_id:
+        return RedirectResponse(url="/login", status_code=303)
+
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            request.session.clear()
+            return RedirectResponse(url="/login", status_code=303)
+
+        # No OAuth token
+        if not user.token:
+            return RedirectResponse(url="/login", status_code=303)
+
+        try:
+            token = decrypt_secret(user.token)
+        except Exception:
+            request.session.clear()
+            return RedirectResponse(url="/login", status_code=303)
+
+        # Team/org missing
+        if not user.team or not user.team.org:
+            return RedirectResponse(url="/configure", status_code=303)
+
+        # Token invalid
+        if not is_token_valid(user.team.org, token):
+            request.session.clear()
+            return RedirectResponse(url="/login", status_code=303)
+
         return RedirectResponse(url="/dashboard", status_code=303)
-    return RedirectResponse(url="/login", status_code=303)
+
+    finally:
+        db.close()
 
 
 @app.get("/configure")
