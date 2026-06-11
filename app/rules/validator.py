@@ -14,6 +14,7 @@ def validate_work_items(work_items,current_iteration,sprint_order,org, project):
     valid_items=[]
     if (work_items is None or "value" not in work_items or len(work_items["value"]) == 0):
         return []
+    current_iteration = normalize_iteration_path(current_iteration)
     for item in work_items["value"]:
         fields=item["fields"]
         iteration_path=normalize_iteration_path(fields.get("System.IterationPath"))
@@ -35,7 +36,7 @@ def validate_work_items(work_items,current_iteration,sprint_order,org, project):
                 isBacklog =True
                 continue
             item_violations.append(rule_result)
-        if len(item_violations)==0 and not isBacklog:
+        if len(item_violations)==0 and not isBacklog and iteration_path == current_iteration:
             valid_items.append(item)
             continue
         violations.append(
