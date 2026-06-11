@@ -2,20 +2,13 @@ import threading
 import time
 import socket
 import traceback
-import webview
-
-try:
-    from main import app
-except Exception:
-    print("\nFAILED TO IMPORT MAIN\n")
-    traceback.print_exc()
-    input("\nPress Enter to close...")
-    raise
+import webbrowser
+import uvicorn
 
 
 def run_server():
     try:
-        import uvicorn
+        from main import app
 
         uvicorn.run(
             app,
@@ -25,25 +18,28 @@ def run_server():
         )
 
     except Exception:
-        print("\nSERVER START FAILED\n")
+        print("\nSERVER FAILED\n")
         traceback.print_exc()
-        input("\nPress Enter to close...")
 
 
 def wait_for_server(
     host="127.0.0.1",
     port=8000,
-    timeout=20
+    timeout=30
 ):
     start = time.time()
 
-    while time.time() - start < timeout:
+    while (
+        time.time() - start
+        < timeout
+    ):
         try:
             with socket.create_connection(
                 (host, port),
                 timeout=1
             ):
                 return True
+
         except OSError:
             time.sleep(0.5)
 
@@ -55,18 +51,18 @@ threading.Thread(
     daemon=True
 ).start()
 
-server_ready = wait_for_server()
+print("Starting Team Governance server...")
 
-if server_ready:
-    webview.create_window(
-        title="Team Governance",
-        url="http://127.0.0.1:8000",
-        width=1400,
-        height=900
+if wait_for_server():
+
+    print("Server started.")
+    webbrowser.open(
+        "http://127.0.0.1:8000"
     )
 
-    webview.start()
-
 else:
-    print("\nSERVER DID NOT START\n")
-    input("\nPress Enter to close...")
+    print(
+        "\nERROR: Server did not start."
+    )
+
+input("\nPress Enter to close...")

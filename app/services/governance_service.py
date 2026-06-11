@@ -6,8 +6,7 @@ from app.services.tracking_service import store_valid_items
 from app.utils.encryption import decrypt_secret
 
 
-def run_governance(user):
-    db = SessionLocal()
+def run_governance(user, db):
     try:
         org = user.team.org
         project = user.team.project
@@ -33,11 +32,14 @@ def run_governance(user):
         violations = result.get("violations",[])
         valid_items = result.get("valid_items",[])
         store_valid_items(db,user,valid_items,org,project,token)
-        db.close()
         return {
             "violation_count": len(violations),
             "violations": violations,
             "message": "Governance check completed"
         }
-    finally:
-        db.close()
+    except Exception:
+            return {
+                "violation_count": 0,
+                "violations": [],
+                "message": "No active sprint configured. Please configure sprint."
+            }

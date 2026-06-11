@@ -415,9 +415,9 @@ def validate_team(request: Request):
         except Exception as e:
             return RedirectResponse(url=f"/configure-sprint?error={str(e)}", status_code=303)
         # RUN GOVERNANCE
-        result = run_governance(user)
+        result = run_governance(user, db)
         violations = result.get("violations", [])
-        save_user_violations(user, violations)
+        save_user_violations(user, violations, db)
         return RedirectResponse(url="/violations", status_code=303)
     finally:
         db.close()
