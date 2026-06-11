@@ -1,6 +1,13 @@
 from dotenv import load_dotenv
 import os
-load_dotenv()
+import sys
+
+from app.utils.resource import resource_path
+
+
+env_path = resource_path(".env")
+
+load_dotenv(env_path)
 
 API_VERSION=os.getenv("API_VERSION")
 DATABASE_URL = os.getenv("DATABASE_URL")
